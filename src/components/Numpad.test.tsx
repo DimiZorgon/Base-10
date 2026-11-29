@@ -16,11 +16,11 @@ describe('Numpad', () => {
       />,
     )
 
-    expect(screen.getByLabelText('Saisie en cours')).toHaveTextContent('12')
+    expect(screen.getByRole('status', { name: 'Saisissez le résultat' })).toHaveTextContent('12')
     fireEvent.click(screen.getByRole('button', { name: '3' }))
     expect(onChange).toHaveBeenCalledWith('123')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Valider la réponse' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Valider le résultat' }))
     expect(onSubmit).toHaveBeenCalledOnce()
   })
 
@@ -66,5 +66,22 @@ describe('Numpad', () => {
       <Numpad grade="lycee" value="3/4" onChange={onChange} onSubmit={vi.fn()} />,
     )
     expect(screen.getByRole('button', { name: 'Fraction' })).toBeDisabled()
+  })
+
+  it('localizes accessible controls when English is selected', () => {
+    render(
+      <Numpad
+        grade="lycee"
+        language="en"
+        value="3"
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('region', { name: 'Enter the result' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fraction' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit answer' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete last character' })).toBeInTheDocument()
   })
 })

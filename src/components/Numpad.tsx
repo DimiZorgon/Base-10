@@ -1,7 +1,11 @@
+import type { Language } from '../data/types'
+import { translate } from '../data/i18n'
+
 export type StudyGrade = 'primaire' | 'college' | 'lycee'
 
 interface NumpadProps {
   grade: StudyGrade
+  language?: Language
   value: string
   onChange: (value: string) => void
   onSubmit: () => void
@@ -14,6 +18,7 @@ function isSubmittable(value: string) {
 
 export default function Numpad({
   grade,
+  language = 'fr',
   value,
   onChange,
   onSubmit,
@@ -32,8 +37,8 @@ export default function Numpad({
   const canSubmit = !disabled && isSubmittable(value)
 
   return (
-    <section className="numpad" aria-label="Clavier de réponse">
-      <output className="numpad-display" aria-label="Saisie en cours" aria-live="polite">
+    <section className="numpad" aria-label={translate(language, 'enterAnswer')}>
+      <output className="numpad-display" aria-label={translate(language, 'enterAnswer')} aria-live="polite">
         {value || '…'}
       </output>
       <div className="numpad-grid">
@@ -50,7 +55,7 @@ export default function Numpad({
         ))}
         {grade !== 'primaire' ? (
           <button
-            aria-label="Signe négatif"
+            aria-label={translate(language, 'negativeSign')}
             className="numpad-key numpad-key--operator"
             disabled={disabled || value !== ''}
             onClick={appendNegativeSign}
@@ -71,7 +76,7 @@ export default function Numpad({
         </button>
         {grade === 'lycee' ? (
           <button
-            aria-label="Fraction"
+            aria-label={translate(language, 'fraction')}
             className="numpad-key numpad-key--operator"
             disabled={disabled || value === '' || value === '-' || value.includes('/')}
             onClick={appendFractionSlash}
@@ -83,7 +88,7 @@ export default function Numpad({
           <span className="numpad-spacer" aria-hidden="true" />
         )}
         <button
-          aria-label="Effacer le dernier caractère"
+          aria-label={translate(language, 'deleteLastCharacter')}
           className="numpad-key numpad-key--operator"
           disabled={disabled || value === ''}
           onClick={removeLastCharacter}
@@ -92,7 +97,7 @@ export default function Numpad({
           ⌫
         </button>
         <button
-          aria-label="Valider la réponse"
+          aria-label={translate(language, 'submitAnswer')}
           className="numpad-key numpad-key--submit"
           disabled={!canSubmit}
           onClick={onSubmit}
