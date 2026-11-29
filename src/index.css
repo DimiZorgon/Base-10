@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Trebuchet MS", "Arial Rounded MT Bold", sans-serif;
+  color: #252523;
+  background: #faf7f0;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --paper: #faf7f0;
+  --ink: #252523;
+  --muted: #6f6a60;
+  --line: #ded8cb;
+  --green: #70b85d;
+  --yellow: #f5c84c;
+  --blue: #79bfe1;
+  --orange: #e98545;
+  --comic-shadow: 3px 3px 0 var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(rgb(66 108 147 / 8%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(66 108 147 / 5%) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+.game-shell {
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: clamp(24px, 6vw, 64px) 0;
+}
+
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-mark {
+  display: grid;
+  width: 52px;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  box-shadow: var(--comic-shadow);
+  font-family: "Courier New", monospace;
+  font-size: 20px;
+  font-weight: 900;
+  transform: rotate(-5deg);
+}
+
+.eyebrow {
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0;
+  font-size: clamp(23px, 5vw, 32px);
+  letter-spacing: -0.05em;
+}
+
+.masthead-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: right;
+}
+
+.intro-panel {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  margin-top: clamp(36px, 9vw, 88px);
+  padding: clamp(24px, 6vw, 48px);
+  border: 2px solid var(--ink);
+  background: #fffdf8;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.intro-panel h2 {
+  max-width: 650px;
+  margin-bottom: 12px;
+  font-size: clamp(28px, 6vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+}
+
+.intro-copy {
+  max-width: 540px;
+  margin-bottom: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.status-stamp {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--ink);
+  background: #f6f0df;
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 9px;
+  aspect-ratio: 1;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: var(--green);
+}
+
+@media (max-width: 640px) {
+  .masthead {
+    align-items: flex-start;
+  }
+
+  .masthead-note {
+    max-width: 110px;
+    font-size: 12px;
+  }
+
+  .intro-panel {
+    align-items: flex-start;
+    flex-direction: column;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+}
