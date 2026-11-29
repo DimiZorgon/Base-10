@@ -1,0 +1,61 @@
+import type { EnemyArchetype, EnemyArchetypeId } from './types'
+
+export const ENEMY_ARCHETYPES: Readonly<
+  Record<EnemyArchetypeId, EnemyArchetype>
+> = {
+  normal: {
+    id: 'normal',
+    name: 'Standard',
+    description: 'Ennemi équilibré en vitesse et en calcul.',
+    speedMultiplier: 1,
+    minTerms: 2,
+    maxTerms: 4,
+    color: '#78C9F5',
+    splitsOnEscape: false,
+    summonsMinions: false,
+  },
+  fast: {
+    id: 'fast',
+    name: 'Rapide',
+    description: 'File vite avec un calcul court.',
+    speedMultiplier: 1.65,
+    minTerms: 1,
+    maxTerms: 2,
+    color: '#F08A55',
+    splitsOnEscape: false,
+    summonsMinions: false,
+  },
+  tank: {
+    id: 'tank',
+    name: 'Tank',
+    description: 'Lent, mais porte un calcul à nombreuses étapes.',
+    speedMultiplier: 0.62,
+    minTerms: 4,
+    maxTerms: 7,
+    color: '#CA6B7E',
+    splitsOnEscape: false,
+    summonsMinions: false,
+  },
+  splitter: {
+    id: 'splitter',
+    name: 'Diviseur',
+    description: 'Se sépare en deux petites billes lorsqu’il atteint la base.',
+    speedMultiplier: 0.9,
+    minTerms: 3,
+    maxTerms: 5,
+    color: '#9B78D1',
+    splitsOnEscape: true,
+    summonsMinions: false,
+  },
+  boss: {
+    id: 'boss',
+    name: 'Boss',
+    description: 'Très lent, complexe et capable d’invoquer des sbires.',
+    speedMultiplier: 0.38,
+    minTerms: 6,
+    maxTerms: 9,
+    color: '#793DB3',
+    splitsOnEscape: false,
+    summonsMinions: true,
+  },
+}
