@@ -48,4 +48,23 @@ describe('Numpad', () => {
 
     expect(screen.queryByRole('button', { name: 'Signe négatif' })).not.toBeInTheDocument()
   })
+
+  it('accepts one fraction separator only after a numerator is entered', () => {
+    const onChange = vi.fn()
+    const { rerender } = render(
+      <Numpad grade="lycee" value="" onChange={onChange} onSubmit={vi.fn()} />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Fraction' })).toBeDisabled()
+    rerender(
+      <Numpad grade="lycee" value="3" onChange={onChange} onSubmit={vi.fn()} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Fraction' }))
+    expect(onChange).toHaveBeenLastCalledWith('3/')
+
+    rerender(
+      <Numpad grade="lycee" value="3/4" onChange={onChange} onSubmit={vi.fn()} />,
+    )
+    expect(screen.getByRole('button', { name: 'Fraction' })).toBeDisabled()
+  })
 })
