@@ -6,6 +6,7 @@ import {
   reduceFraction,
 } from './rational'
 import {
+  countTerms,
   evaluateAst,
   formatAst,
   getReducibleNodes,
@@ -40,10 +41,27 @@ describe('expression AST', () => {
     expect(formatAst(reduceOneStep(ast, ['*']))).toBe('3 + 30')
   })
 
+  it('does not reduce a lower-precedence operation while a higher one is pending', () => {
+    const ast = parseExpression('3 + 5 × 6')
+    expect(getReducibleNodes(ast, ['+'])).toHaveLength(0)
+    expect(formatAst(reduceOneStep(ast, ['+']))).toBe('3 + 5 × 6')
+  })
+
+  it('reduces inside parentheses before an outer operation', () => {
+    const ast = parseExpression('(3 + 5) × 2')
+    expect(getReducibleNodes(ast, ['*'])).toHaveLength(0)
+    expect(formatAst(reduceOneStep(ast, ['+']))).toBe('(8) × 2')
+  })
+
   it('compresses parentheses only when allowed', () => {
     const ast = parseExpression('(4 + 3 × 2)')
     expect(formatAst(reduceOneStep(ast, ['()']))).toBe('10')
     expect(formatAst(reduceOneStep(ast, ['*']))).toBe('(4 + 6)')
+  })
+
+  it('does not expose invalid divisions or inexact roots as reducible', () => {
+    expect(getReducibleNodes(parseExpression('(1 ÷ 0)'), ['()'])).toHaveLength(0)
+    expect(getReducibleNodes(parseExpression('√2'), ['sqrt'])).toHaveLength(0)
   })
 
   it('removes an unneeded parenthesis around a value', () => {
@@ -62,6 +80,22 @@ describe('grade-aware generation', () => {
           expect(evaluateAst(ast).den).toBe(1n)
         }
       }
+    }
+  })
+
+  it('keeps every Primary reduction non-negative and integral', () => {
+    for (const enemyClass of ['normal', 'fast', 'tank', 'splitter', 'boss'] as const) {
+      let ast = generateExpression('primaire', enemyClass, 16)
+      let previous = formatAst(ast)
+      for (let step = 0; step < 20 && countTerms(ast) > 1; step++) {
+        ast = reduceOneStep(ast, ['+', '-', '*', '/', '^', 'sqrt', '()'])
+        const value = evaluateAst(ast)
+        expect(value.num).toBeGreaterThanOrEqual(0n)
+        expect(value.den).toBe(1n)
+        expect(formatAst(ast)).not.toBe(previous)
+        previous = formatAst(ast)
+      }
+      expect(countTerms(ast)).toBe(1)
     }
   })
 })
