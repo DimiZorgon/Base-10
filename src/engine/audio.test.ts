@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAudioPlayer } from './audio'
+import type { AudioContextFactory } from './audio'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -42,7 +43,9 @@ describe('game audio player', () => {
       createOscillator: vi.fn(() => oscillator),
       createGain: vi.fn(() => gain),
     }
-    const contextFactory = vi.fn(() => context)
+    const contextFactory: AudioContextFactory = vi.fn(
+      () => context as unknown as AudioContext,
+    )
     const player = createAudioPlayer(contextFactory)
 
     player.play('*', 2)

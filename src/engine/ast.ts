@@ -256,11 +256,11 @@ function candidateNodes(
       }
       visit(current.expression, depth + 1)
     } else if (current.kind === 'binary') {
+      visit(current.left, depth)
+      visit(current.right, depth)
       if (canEvaluate(current)) {
         result.push({ node: current, priority: depth * 10 + precedence(current) })
       }
-      visit(current.left, depth)
-      visit(current.right, depth)
     } else if (current.kind === 'unary') {
       if (canEvaluate(current)) {
         result.push({ node: current, priority: depth * 10 + 4 })

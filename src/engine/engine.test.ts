@@ -41,6 +41,11 @@ describe('expression AST', () => {
     expect(formatAst(reduceOneStep(ast, ['*']))).toBe('3 + 30')
   })
 
+  it('reduces a same-precedence chain one operation at a time from the left', () => {
+    const ast = parseExpression('2 + 3 + 4')
+    expect(formatAst(reduceOneStep(ast, ['+']))).toBe('5 + 4')
+  })
+
   it('does not reduce a lower-precedence operation while a higher one is pending', () => {
     const ast = parseExpression('3 + 5 × 6')
     expect(getReducibleNodes(ast, ['+'])).toHaveLength(0)

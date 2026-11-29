@@ -73,7 +73,7 @@ export interface EnemyArchetype {
   readonly minTerms: number
   readonly maxTerms: number
   readonly color: string
-  readonly splitsOnEscape: boolean
+  readonly splitsOnElimination: boolean
   readonly summonsMinions: boolean
 }
 
@@ -165,7 +165,9 @@ export type UiDictionary = Readonly<{
   upgradePathC: string
   locked: string
   unlocked: string
+  maxLevel: string
   insufficientXp: string
+  insufficientFunds: string
   enemyNormal: string
   enemyFast: string
   enemyTank: string
@@ -210,6 +212,8 @@ export type UiDictionary = Readonly<{
   spawnEnemy: string
   enemyType: string
   termCount: string
+  minimum: string
+  maximum: string
   operationSet: string
   spacing: string
   infiniteLives: string
@@ -228,6 +232,9 @@ export type UiDictionary = Readonly<{
   submitAnswer: string
   correctAnswer: string
   wrongAnswer: string
+  negativeSign: string
+  fraction: string
+  deleteLastCharacter: string
   selectMap: string
   difficulty: string
   campaignProgress: string
@@ -241,4 +248,5 @@ export type UiDictionary = Readonly<{
   xpGained: string
   exportSuccess: string
   importInstructions: string
+  boardKeyboardHelp: string
 }>

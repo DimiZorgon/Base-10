@@ -21,11 +21,7 @@ interface SoundProfile {
   waveform: OscillatorType
 }
 
-type AudioContextPort = Pick<
-  AudioContext,
-  'currentTime' | 'destination' | 'createOscillator' | 'createGain' | 'state' | 'resume'
->
-export type AudioContextFactory = () => AudioContextPort
+export type AudioContextFactory = () => AudioContext
 
 const SOUND_PROFILES: Record<AudioCue, SoundProfile> = {
   '+': { frequency: 392, duration: 0.12, waveform: 'triangle' },
@@ -59,7 +55,7 @@ const OPERATION_CUES = new Set<AudioCue>([
   '=',
 ])
 
-function createBrowserAudioContext(): AudioContextPort {
+function createBrowserAudioContext(): AudioContext {
   if (typeof AudioContext === 'undefined') {
     throw new Error('The Web Audio API is not available in this browser.')
   }
@@ -69,7 +65,7 @@ function createBrowserAudioContext(): AudioContextPort {
 export function createAudioPlayer(
   contextFactory: AudioContextFactory = createBrowserAudioContext,
 ) {
-  let context: AudioContextPort | undefined
+  let context: AudioContext | undefined
   let muted = false
 
   function getContext() {

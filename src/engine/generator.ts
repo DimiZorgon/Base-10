@@ -17,6 +17,9 @@ export interface GenerateExpressionOptions {
   grade: Grade
   enemyClass: EnemyClass
   waveNumber: number
+  minTerms?: number
+  maxTerms?: number
+  seed?: number
 }
 
 function rng(seed: number): () => number {
@@ -36,6 +39,28 @@ function termCount(enemyClass: EnemyClass, wave: number): number {
   return Math.min(9, 5 + growth)
 }
 
+function targetTermCount(
+  enemyClass: EnemyClass,
+  wave: number,
+  minTerms: number | undefined,
+  maxTerms: number | undefined,
+  random: () => number,
+): number {
+  const defaultCount = termCount(enemyClass, wave)
+  const min = minTerms ?? Math.min(defaultCount, maxTerms ?? defaultCount)
+  const max = maxTerms ?? Math.max(defaultCount, minTerms ?? defaultCount)
+  if (
+    !Number.isInteger(min) ||
+    !Number.isInteger(max) ||
+    min < 1 ||
+    max > 12 ||
+    min > max
+  ) {
+    throw new RangeError('Term bounds must be integers between 1 and 12')
+  }
+  return min + Math.floor(random() * (max - min + 1))
+}
+
 export function generateExpression(
   gradeOrOptions: Grade | GenerateExpressionOptions,
   enemyClassArg: EnemyClass = 'normal',
@@ -44,9 +69,21 @@ export function generateExpression(
   const grade = typeof gradeOrOptions === 'string' ? gradeOrOptions : gradeOrOptions.grade
   const enemyClass = typeof gradeOrOptions === 'string' ? enemyClassArg : gradeOrOptions.enemyClass
   const wave = typeof gradeOrOptions === 'string' ? waveNumberArg : gradeOrOptions.waveNumber
-  const seed = (wave * 1009 + enemyClass.length * 101 + grade.length * 37) >>> 0
+  const options = typeof gradeOrOptions === 'string' ? undefined : gradeOrOptions
+  const seed = (
+    wave * 1009 +
+    enemyClass.length * 101 +
+    grade.length * 37 +
+    (options?.seed ?? 0)
+  ) >>> 0
   const random = rng(seed)
-  const target = termCount(enemyClass, wave)
+  const target = targetTermCount(
+    enemyClass,
+    wave,
+    options?.minTerms,
+    options?.maxTerms,
+    random,
+  )
   let node: ExprNode = valueNode(1 + Math.floor(random() * 9))
 
   for (let i = 1; i < target; i++) {

@@ -11,7 +11,7 @@ export const ENEMY_ARCHETYPES: Readonly<
     minTerms: 2,
     maxTerms: 4,
     color: '#78C9F5',
-    splitsOnEscape: false,
+    splitsOnElimination: false,
     summonsMinions: false,
   },
   fast: {
@@ -22,7 +22,7 @@ export const ENEMY_ARCHETYPES: Readonly<
     minTerms: 1,
     maxTerms: 2,
     color: '#F08A55',
-    splitsOnEscape: false,
+    splitsOnElimination: false,
     summonsMinions: false,
   },
   tank: {
@@ -33,18 +33,18 @@ export const ENEMY_ARCHETYPES: Readonly<
     minTerms: 4,
     maxTerms: 7,
     color: '#CA6B7E',
-    splitsOnEscape: false,
+    splitsOnElimination: false,
     summonsMinions: false,
   },
   splitter: {
     id: 'splitter',
     name: 'Diviseur',
-    description: 'Se sépare en deux petites billes lorsqu’il atteint la base.',
+    description: 'Se sépare en deux billes plus simples lorsqu’il est éliminé.',
     speedMultiplier: 0.9,
     minTerms: 3,
     maxTerms: 5,
     color: '#9B78D1',
-    splitsOnEscape: true,
+    splitsOnElimination: true,
     summonsMinions: false,
   },
   boss: {
@@ -55,7 +55,7 @@ export const ENEMY_ARCHETYPES: Readonly<
     minTerms: 6,
     maxTerms: 9,
     color: '#793DB3',
-    splitsOnEscape: false,
+    splitsOnElimination: false,
     summonsMinions: true,
   },
 }
