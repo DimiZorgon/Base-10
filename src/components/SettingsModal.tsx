@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent, ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { LANGUAGES } from '../data'
 import type { Grade, Language } from '../data'
 import { translate } from '../data/i18n'
@@ -27,9 +28,11 @@ export default function SettingsModal({
   const grade = useGameStore((state) => state.grade)
   const language = useGameStore((state) => state.language)
   const muted = useGameStore((state) => state.muted)
+  const autoStart = useGameStore((state) => state.autoStart)
   const setGrade = useGameStore((state) => state.setGrade)
   const setLanguage = useGameStore((state) => state.setLanguage)
   const setMuted = useGameStore((state) => state.setMuted)
+  const setAutoStart = useGameStore((state) => state.setAutoStart)
   const resetSave = useGameStore((state) => state.resetSave)
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -110,33 +113,33 @@ export default function SettingsModal({
   }
 
   const label = (children: ReactNode, htmlFor: string) => (
-    <label className="mb-2 block font-bold" htmlFor={htmlFor}>{children}</label>
+    <label className="mb-1.5 block text-sm font-extrabold" htmlFor={htmlFor}>{children}</label>
   )
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[rgb(37_37_35_/_65%)] p-3 sm:p-6">
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[rgb(24_24_27_/_68%)] p-3 sm:p-6">
       <div
         ref={dialogRef}
         aria-labelledby="settings-title"
         aria-modal="true"
-        className="my-auto w-full max-w-xl border-2 border-[var(--ink)] bg-[var(--paper)] p-4 shadow-[6px_6px_0_var(--ink)] sm:p-6"
+        className="neo-card my-auto w-full max-w-xl bg-[#faf7f0] p-4 sm:p-6"
         onKeyDown={handleDialogKeyDown}
         role="dialog"
         tabIndex={-1}
       >
-        <header className="mb-5 flex items-start justify-between gap-4 border-b-2 border-[var(--ink)] pb-3">
+        <header className="mb-5 flex items-start justify-between gap-4 border-b-2 border-[#18181b] pb-3">
           <div>
             <p className="eyebrow">{t('appTitle')} · {t('menuSettings')}</p>
             <h2 className="m-0 text-2xl font-black" id="settings-title">{t('settings')}</h2>
           </div>
           <button
             aria-label={t('close')}
-            className="min-h-11 min-w-11 border-2 border-[var(--ink)] bg-white px-3 font-bold shadow-[2px_2px_0_var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="neo-btn h-10 w-10 p-0"
             onClick={onClose}
             ref={closeRef}
             type="button"
           >
-            ×
+            <X className="h-5 w-5" />
           </button>
         </header>
 
@@ -144,7 +147,7 @@ export default function SettingsModal({
           <div>
             {label(t('grade'), 'settings-grade')}
             <select
-              className="min-h-11 w-full border-2 border-[var(--ink)] bg-white px-3"
+              className="min-h-11 w-full rounded-lg border-2 border-[#18181b] bg-white px-3 font-semibold"
               id="settings-grade"
               onChange={(event) => setGrade(event.target.value as Grade)}
               value={grade}
@@ -157,7 +160,7 @@ export default function SettingsModal({
           <div>
             {label(t('language'), 'settings-language')}
             <select
-              className="min-h-11 w-full border-2 border-[var(--ink)] bg-white px-3"
+              className="min-h-11 w-full rounded-lg border-2 border-[#18181b] bg-white px-3 font-semibold"
               id="settings-language"
               onChange={(event) => setLanguage(event.target.value as Language)}
               value={language}
@@ -171,29 +174,45 @@ export default function SettingsModal({
           </div>
         </div>
 
-        <div className="my-4 border-2 border-[var(--ink)] bg-white p-3">
-          <span className="font-bold">{t('audio')}</span>
-          <button
-            aria-checked={!muted}
-            aria-label={t('audio')}
-            className="ml-4 min-h-11 min-w-24 border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 font-bold shadow-[2px_2px_0_var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2"
-            onClick={() => setMuted(!muted)}
-            role="switch"
-            type="button"
-          >
-            {t(muted ? 'audioOff' : 'audioOn')}
-          </button>
+        <div className="my-4 grid gap-3 sm:grid-cols-2">
+          <div className="flex items-center justify-between rounded-xl border-2 border-[#18181b] bg-white p-3">
+            <span className="font-extrabold">{t('audio')}</span>
+            <button
+              aria-checked={!muted}
+              aria-label={t('audio')}
+              className="neo-btn min-w-24 bg-[#facc15] px-3 py-1.5 text-sm"
+              onClick={() => setMuted(!muted)}
+              role="switch"
+              type="button"
+            >
+              {t(muted ? 'audioOff' : 'audioOn')}
+            </button>
+          </div>
+          <div className="flex items-center justify-between rounded-xl border-2 border-[#18181b] bg-white p-3">
+            <span className="font-extrabold">{t('autoStart')}</span>
+            <button
+              aria-checked={autoStart}
+              aria-label={t('autoStart')}
+              className="neo-btn min-w-24 px-3 py-1.5 text-sm"
+              style={{ backgroundColor: autoStart ? '#bbf7d0' : '#f3ede0' }}
+              onClick={() => setAutoStart(!autoStart)}
+              role="switch"
+              type="button"
+            >
+              {t(autoStart ? 'audioOn' : 'audioOff')}
+            </button>
+          </div>
         </div>
 
         <section aria-label={t('settings')} className="grid gap-3 sm:grid-cols-2">
           <button
-            className="min-h-11 border-2 border-[var(--ink)] bg-[var(--green)] p-3 text-left font-bold shadow-[3px_3px_0_var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="neo-btn bg-[#4ade80] p-3 text-sm font-black"
             onClick={exportCurrentSave}
             type="button"
           >
             {t('saveExport')}
           </button>
-          <label className="flex min-h-11 cursor-pointer items-center border-2 border-[var(--ink)] bg-[var(--blue)] p-3 font-bold shadow-[3px_3px_0_var(--ink)] focus-within:outline-2 focus-within:outline-offset-2">
+          <label className="neo-btn cursor-pointer bg-[#bae6fd] p-3 text-sm font-black">
             <span>{t('saveImport')}</span>
             <input
               accept=".json,application/json"
@@ -208,7 +227,7 @@ export default function SettingsModal({
         {feedback && (
           <p
             aria-live="polite"
-            className={`mt-4 border-2 p-3 font-bold ${feedback.error ? 'border-red-800 bg-red-100 text-red-900' : 'border-green-800 bg-green-100 text-green-900'}`}
+            className={`mt-4 rounded-lg border-2 p-3 text-sm font-bold ${feedback.error ? 'border-red-800 bg-red-100 text-red-900' : 'border-green-800 bg-green-100 text-green-900'}`}
             role={feedback.error ? 'alert' : 'status'}
           >
             {feedback.key === 'saveReset'
@@ -217,10 +236,10 @@ export default function SettingsModal({
           </p>
         )}
 
-        <footer className="mt-5 border-t-2 border-[var(--ink)] pt-4">
+        <footer className="mt-5 border-t-2 border-[#18181b] pt-4">
           {!confirmReset ? (
             <button
-              className="min-h-11 border-2 border-[var(--ink)] bg-[var(--orange)] px-4 font-bold shadow-[3px_3px_0_var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="neo-btn bg-[#fed7aa] px-4 py-2 text-sm font-black"
               onClick={() => setConfirmReset(true)}
               type="button"
             >
@@ -229,7 +248,7 @@ export default function SettingsModal({
           ) : (
             <section
               aria-labelledby="reset-confirm-title"
-              className="border-2 border-[var(--ink)] bg-[#fff4d3] p-3"
+              className="rounded-xl border-2 border-[#18181b] bg-[#fef3c7] p-3"
               role="alertdialog"
             >
               <p className="mb-3 font-bold" id="reset-confirm-title">
@@ -237,7 +256,7 @@ export default function SettingsModal({
               </p>
               <div className="flex flex-wrap gap-3">
                 <button
-                  className="min-h-11 border-2 border-[var(--ink)] bg-[var(--orange)] px-4 font-bold"
+                  className="neo-btn bg-[#f97316] px-4 py-1.5 text-white"
                   onClick={() => {
                     resetSave()
                     setConfirmReset(false)
@@ -248,7 +267,7 @@ export default function SettingsModal({
                   {t('confirm')}
                 </button>
                 <button
-                  className="min-h-11 border-2 border-[var(--ink)] bg-white px-4 font-bold"
+                  className="neo-btn bg-white px-4 py-1.5"
                   onClick={() => setConfirmReset(false)}
                   type="button"
                 >

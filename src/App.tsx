@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Grade, MapId, Point, TowerFamilyId } from './data'
 import {
   CAMPAIGN_MAPS,
   createArcadeWave,
+  getCampaignRoundCount,
   getCampaignWaves,
   TUTORIAL_WAVES,
 } from './data'
@@ -11,17 +12,18 @@ import {
   castBlizzard,
   castSimplify,
   createSimulation,
+  evolveTower,
   getTowerPlacementError,
   placeTower,
   scheduleWave,
+  sellTower,
   setPaused,
   setSpeed,
-  sellTower,
+  setTowerTargeting,
   spawnEnemy,
   stepSimulation,
   submitAnswer,
   upgradeTower,
-  setTowerTargeting,
 } from './engine/simulation'
 import { createAudioPlayer } from './engine/audio'
 import type { AudioCue } from './engine/audio'
@@ -40,11 +42,14 @@ export default function App() {
   const grade = useGameStore((state) => state.grade)
   const language = useGameStore((state) => state.language)
   const muted = useGameStore((state) => state.muted)
+  const autoStart = useGameStore((state) => state.autoStart)
+  const setAutoStart = useGameStore((state) => state.setAutoStart)
   const [screen, setScreen] = useState<Screen>('menu')
   const [mode, setMode] = useState<GameMode>('tutorial')
   const [mapId, setMapId] = useState<MapId>('tutorial')
   const [game, setGame] = useState<GameState | null>(null)
   const [answer, setAnswer] = useState('')
+  const [answerFeedback, setAnswerFeedback] = useState<'correct' | 'error' | null>(null)
   const [selectedTowerFamily, setSelectedTowerFamily] = useState<TowerFamilyId | null>(null)
   const [selectedTowerId, setSelectedTowerId] = useState<number | null>(null)
   const [placementPosition, setPlacementPosition] = useState<Point | null>(null)
@@ -52,32 +57,46 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [upgradeTreeOpen, setUpgradeTreeOpen] = useState(false)
   const gameRef = useRef<GameState | null>(null)
+  const answerRef = useRef('')
   const finishRecordedRef = useRef(false)
   const modeRef = useRef<GameMode>('tutorial')
   const resumeAfterUpgradeTreeRef = useRef(false)
+  const feedbackTimerRef = useRef<number | null>(null)
   const audioPlayer = useMemo(() => createAudioPlayer(), [])
   const audioFailureReportedRef = useRef(false)
 
-  const reportAudioFailure = (error: unknown) => {
+  useEffect(() => {
+    answerRef.current = answer
+  }, [answer])
+
+  const triggerFeedback = useCallback((kind: 'correct' | 'error') => {
+    setAnswerFeedback(kind)
+    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current)
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setAnswerFeedback(null)
+    }, 360)
+  }, [])
+
+  const reportAudioFailure = useCallback((error: unknown) => {
     if (audioFailureReportedRef.current) return
     audioFailureReportedRef.current = true
     console.warn('Base-10 audio is unavailable.', error)
-  }
+  }, [])
 
-  const playAudioCue = (cue: AudioCue) => {
+  const playAudioCue = useCallback((cue: AudioCue) => {
     if (typeof AudioContext === 'undefined') return
     try {
       audioPlayer.play(cue)
     } catch (error) {
       reportAudioFailure(error)
     }
-  }
+  }, [audioPlayer, reportAudioFailure])
 
   useEffect(() => {
     audioPlayer.setMuted(muted)
   }, [audioPlayer, muted])
 
-  const commitGame = (next: GameState) => {
+  const commitGame = useCallback((next: GameState) => {
     const previous = gameRef.current
     gameRef.current = next
     setGame(next)
@@ -89,6 +108,8 @@ export default function App() {
         playAudioCue('leak')
       } else if (next.stats.manualKills > previous.stats.manualKills) {
         playAudioCue('=')
+      } else if (next.stats.manualErrors > previous.stats.manualErrors) {
+        playAudioCue('leak')
       } else if (next.stats.towerKills > previous.stats.towerKills) {
         playAudioCue('hit')
       }
@@ -115,7 +136,7 @@ export default function App() {
         })
       }
     }
-  }
+  }, [playAudioCue])
 
   const startGame = (nextMode: GameMode, nextMapId: MapId, nextGrade: Grade = grade) => {
     if (typeof AudioContext !== 'undefined') {
@@ -125,7 +146,7 @@ export default function App() {
     finishRecordedRef.current = false
     const sandbox = nextMode === 'sandbox'
     const maxWaves = nextMode === 'tutorial' ? TUTORIAL_WAVES.length
-      : nextMode === 'campaign' ? 5
+      : nextMode === 'campaign' ? getCampaignRoundCount(nextGrade)
         : Number.POSITIVE_INFINITY
     const initial = createSimulation({
       mapId: nextMapId,
@@ -139,6 +160,7 @@ export default function App() {
     setMode(nextMode)
     setMapId(nextMapId)
     setAnswer('')
+    setAnswerFeedback(null)
     setSelectedTowerFamily(null)
     setSelectedTowerId(null)
     setPlacementPosition(null)
@@ -164,10 +186,25 @@ export default function App() {
     }
     frameId = window.requestAnimationFrame(tick)
     return () => window.cancelAnimationFrame(frameId)
-  }, [screen])
+  }, [screen, commitGame])
 
+  const submitValue = useCallback((rawAnswer: string) => {
+    const current = gameRef.current
+    if (!current || current.paused || current.phase === 'paused' || current.finish) return
+    if (rawAnswer === '' || rawAnswer === '-' || rawAnswer.endsWith('/')) return
+    const next = submitAnswer(current, rawAnswer)
+    commitGame(next)
+    if (next.stats.manualKills > current.stats.manualKills) {
+      triggerFeedback('correct')
+    } else if (next.stats.manualErrors > current.stats.manualErrors) {
+      triggerFeedback('error')
+    }
+    setAnswer('')
+  }, [commitGame, triggerFeedback])
+
+  // Permanent PC keyboard listener: works even when canvas or buttons hold focus
   useEffect(() => {
-    if (screen !== 'game') return
+    if (screen !== 'game' || upgradeTreeOpen || settingsOpen) return
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target
       if (
@@ -175,36 +212,86 @@ export default function App() {
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
         (target instanceof HTMLElement && target.isContentEditable)
-      ) return
+      ) {
+        return
+      }
       const current = gameRef.current
       if (!current || current.finish) return
-      if (event.code === 'Space' && !(target instanceof HTMLButtonElement)) {
+
+      if (event.code === 'Space') {
         event.preventDefault()
         commitGame(setPaused(current, !current.paused))
-      } else if (['1', '2', '3'].includes(event.key)) {
-        setSelectedTowerFamily((['add', 'sub', 'eq'] as const)[Number(event.key) - 1])
-        setSelectedTowerId(null)
-      } else if (event.key === 'Escape') {
+        return
+      }
+      if (event.key === 'Escape') {
         setSelectedTowerFamily(null)
+        setSelectedTowerId(null)
         setPlacementPosition(null)
+        setPlacementValid(null)
+        return
+      }
+      if (current.paused || current.phase === 'paused') return
+
+      if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault()
+        setAnswer((prev) => `${prev}${event.key}`)
+      } else if (event.key === '-' && current.grade !== 'primaire') {
+        event.preventDefault()
+        setAnswer((prev) => (prev === '' ? '-' : prev))
+      } else if (event.key === '/' && current.grade === 'lycee') {
+        event.preventDefault()
+        setAnswer((prev) => (prev !== '' && prev !== '-' && !prev.includes('/') ? `${prev}/` : prev))
+      } else if (event.key === 'Backspace') {
+        event.preventDefault()
+        setAnswer((prev) => prev.slice(0, -1))
+      } else if (event.key === 'Enter' && answerRef.current !== '') {
+        event.preventDefault()
+        submitValue(answerRef.current)
+      } else if (event.key === 's' || event.key === 'S') {
+        commitGame(setSpeed(current, current.speed === 1 ? 2 : 1))
+      } else if (event.key === 'q' || event.key === 'Q') {
+        commitGame(castBlizzard(current))
+      } else if (event.key === 'w' || event.key === 'W') {
+        commitGame(castSimplify(current))
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [screen])
+  }, [screen, upgradeTreeOpen, settingsOpen, commitGame, submitValue])
+
+  const startWaveForState = useCallback((current: GameState) => {
+    const nextWave = current.wave + 1
+    if (nextWave > current.maxWaves) return
+    const definition = modeRef.current === 'tutorial'
+      ? TUTORIAL_WAVES[nextWave - 1]
+      : modeRef.current === 'campaign'
+        ? getCampaignWaves(current.map.id as Exclude<MapId, 'tutorial'>, current.grade)[nextWave - 1]
+        : createArcadeWave(nextWave, current.grade)
+    if (!definition) return
+    commitGame(scheduleWave(current, definition))
+  }, [commitGame])
 
   const startWave = () => {
     const current = gameRef.current
     if (!current) return
-    const nextWave = current.wave + 1
-    const definition = mode === 'tutorial'
-      ? TUTORIAL_WAVES[nextWave - 1]
-      : mode === 'campaign'
-        ? getCampaignWaves(mapId as Exclude<MapId, 'tutorial'>, current.grade)[nextWave - 1]
-        : createArcadeWave(nextWave, current.grade)
-    if (!definition) throw new RangeError(`No wave ${nextWave} is defined for ${mode}.`)
-    commitGame(scheduleWave(current, definition))
+    startWaveForState(current)
   }
+
+  // Auto-wave progression when enabled
+  useEffect(() => {
+    if (screen !== 'game' || !autoStart || !game) return
+    if (
+      game.wave > 0 &&
+      game.wave < game.maxWaves &&
+      !game.paused &&
+      game.phase === 'running' &&
+      !game.finish &&
+      game.enemies.length === 0 &&
+      game.scheduledSpawns.length === 0
+    ) {
+      startWaveForState(game)
+    }
+  }, [screen, autoStart, game, startWaveForState])
 
   const handleBoardClick = (point: Point) => {
     const current = gameRef.current
@@ -224,7 +311,7 @@ export default function App() {
     }
     const tower = current.towers
       .map((entry) => ({ entry, distance: Math.hypot(entry.position.x - point.x, entry.position.y - point.y) }))
-      .filter(({ distance }) => distance <= 34)
+      .filter(({ distance }) => distance <= 36)
       .sort((a, b) => a.distance - b.distance)[0]?.entry
     setSelectedTowerId(tower?.id ?? null)
   }
@@ -238,13 +325,6 @@ export default function App() {
         ? getTowerPlacementError(current, selectedTowerFamily, point) === null
         : null,
     )
-  }
-
-  const submit = () => {
-    const current = gameRef.current
-    if (!current || current.paused || current.phase === 'paused' || current.finish || !answer) return
-    commitGame(submitAnswer(current, answer))
-    setAnswer('')
   }
 
   const backToMenu = () => {
@@ -313,12 +393,13 @@ export default function App() {
           grade={game.grade}
           language={language}
           answer={answer}
+          answerFeedback={answerFeedback}
           selectedTowerFamily={selectedTowerFamily}
           selectedTowerId={selectedTowerId}
           placementPosition={placementPosition}
           placementValid={placementValid}
           onAnswerChange={setAnswer}
-          onSubmitAnswer={submit}
+          onSubmitAnswer={() => submitValue(answer)}
           onBoardClick={handleBoardClick}
           onBoardHover={handleBoardHover}
           onSelectTowerFamily={(family) => {
@@ -327,13 +408,18 @@ export default function App() {
             setPlacementPosition(null)
             setPlacementValid(null)
           }}
+          onCloseTowerInspector={() => setSelectedTowerId(null)}
           onSetTowerTargeting={(id, targeting: TargetMode) => {
             const current = gameRef.current
             if (current) commitGame(setTowerTargeting(current, id, targeting))
           }}
-          onUpgradeTower={(id, path) => {
+          onUpgradeTower={(id) => {
             const current = gameRef.current
-            if (current) commitGame(upgradeTower(current, id, path))
+            if (current) commitGame(upgradeTower(current, id))
+          }}
+          onEvolveTower={(id) => {
+            const current = gameRef.current
+            if (current) commitGame(evolveTower(current, id))
           }}
           onSellTower={(id) => {
             const current = gameRef.current
@@ -348,6 +434,8 @@ export default function App() {
             const current = gameRef.current
             if (current) commitGame(setSpeed(current, speed))
           }}
+          autoStart={autoStart}
+          onToggleAutoStart={() => setAutoStart(!autoStart)}
           onCastBlizzard={() => {
             const current = gameRef.current
             if (current) commitGame(castBlizzard(current))
@@ -365,6 +453,7 @@ export default function App() {
             const current = gameRef.current
             if (current) commitGame(spawnEnemy(current, settings))
           }}
+          onChangeSandboxMap={(nextMapId) => startGame('sandbox', nextMapId, game.grade)}
         />
         {upgradeTreeOpen && <TowerUpgradeTreeModal isOpen onClose={closeUpgradeTree} />}
       </>
@@ -376,8 +465,8 @@ export default function App() {
       <MainMenu
         onTutorial={() => startGame('tutorial', 'tutorial')}
         onCampaign={() => setScreen('campaign')}
-        onSandbox={() => startGame('sandbox', 'tutorial')}
-        onArcade={() => startGame('arcade', 'tutorial')}
+        onSandbox={() => startGame('sandbox', 'chapter1-04')}
+        onArcade={() => startGame('arcade', 'chapter1-05')}
         onTowerUpgrades={() => setUpgradeTreeOpen(true)}
         onSettings={() => setSettingsOpen(true)}
       />

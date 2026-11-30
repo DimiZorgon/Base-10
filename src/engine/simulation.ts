@@ -8,7 +8,12 @@ import {
 } from './ast'
 import { generateExpression } from './generator'
 import { parseRational, equals } from './rational'
-import { TOWER_FAMILIES } from '../data/towers'
+import {
+  computeTowerStats,
+  TOWER_FAMILIES,
+  TOWER_STAGES,
+  TOWER_UPGRADE_NODES,
+} from '../data/towers'
 import { MAPS_BY_ID } from '../data/maps'
 import { ENEMY_ARCHETYPES } from '../data/enemies'
 import type {
@@ -16,10 +21,11 @@ import type {
   GameMap,
   Grade,
   MapId,
+  MapObstacle,
   Point,
   TowerFamilyId,
   TowerOperator,
-  UpgradePathId,
+  TowerStageId,
   WaveDefinition,
 } from '../data'
 
@@ -43,7 +49,6 @@ export type TargetMode = 'first' | 'last' | 'strong'
 export type SimulationSpeed = 1 | 2
 export type SimulationPhase = 'ready' | 'running' | 'paused' | 'won' | 'lost'
 
-/** A simulation is immutable: every action returns a complete new GameState. */
 export interface SimulationOptions {
   readonly grade?: Grade
   readonly mapId?: MapId
@@ -59,6 +64,8 @@ export interface SimulationOptions {
 export interface TowerInstance {
   readonly id: number
   readonly family: TowerFamilyId
+  readonly stage: TowerStageId
+  readonly stageTier: 0 | 1 | 2 | 3
   readonly position: Point
   readonly targeting: TargetMode
   readonly range: number
@@ -68,7 +75,9 @@ export interface TowerInstance {
   readonly reductions: number
   readonly kills: number
   readonly xpEarned: number
-  readonly upgradeTiers: Readonly<Record<UpgradePathId, number>>
+  readonly angle: number
+  readonly lastFiredAtMs: number
+  readonly totalInvested: number
 }
 
 export interface EnemyInstance {
@@ -80,6 +89,7 @@ export interface EnemyInstance {
   readonly pathIndex: number
   readonly speedMultiplier: number
   readonly frozenRemainingMs: number
+  readonly slowRemainingMs: number
   readonly summonRemainingMs: number
   readonly splitHandled?: boolean
   readonly minion?: boolean
@@ -88,7 +98,9 @@ export interface EnemyInstance {
 export interface ProjectileInstance {
   readonly id: number
   readonly towerId: number
+  readonly towerStage: TowerStageId
   readonly targetId: number
+  readonly origin: Point
   readonly position: Point
   readonly speed: number
   readonly impactReduced: boolean
@@ -98,8 +110,10 @@ export interface EffectInstance {
   readonly id: number
   readonly kind: 'impact' | 'onomatopoeia' | 'blizzard' | 'simplify' | 'error'
   readonly text?: string
+  readonly color?: string
   readonly position: Point
   readonly remainingMs: number
+  readonly maxMs?: number
 }
 
 export interface SimulationStats {
@@ -185,6 +199,15 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
 
+function toAstOps(operators: readonly TowerOperator[]): readonly AllowedOp[] {
+  const result: AllowedOp[] = []
+  for (const op of operators) {
+    const converted = towerOperatorToAstOperation(op)
+    if (converted && !result.includes(converted)) result.push(converted)
+  }
+  return result
+}
+
 function seededExpression(
   grade: Grade,
   archetype: EnemyArchetypeId,
@@ -203,7 +226,7 @@ function seededExpression(
   })
 }
 
-function interpolatePath(path: readonly Point[], progress: number): Point {
+export function interpolatePath(path: readonly Point[], progress: number): Point {
   if (path.length === 0) return { x: 0, y: 0 }
   if (path.length === 1) return path[0]
   const lengths: number[] = []
@@ -228,7 +251,6 @@ function interpolatePath(path: readonly Point[], progress: number): Point {
   return path[path.length - 1]
 }
 
-/** Creates deterministic initial game state. */
 export function createSimulation(options: SimulationOptions = {}): GameState {
   const map = options.map ?? MAPS_BY_ID[options.mapId ?? 'tutorial']
   const startingLives = options.startingLives ?? (options.sandbox ? Number.POSITIVE_INFINITY : 100)
@@ -237,8 +259,8 @@ export function createSimulation(options: SimulationOptions = {}): GameState {
     grade: options.grade ?? 'primaire',
     map,
     sandbox: options.sandbox ?? false,
-    unlockedUpgrades: options.unlockedUpgrades ?? Object.values(TOWER_FAMILIES)
-      .flatMap((tower) => tower.upgrades.flatMap((path) => path.filter((node) => node.tier === 1)))
+    unlockedUpgrades: options.unlockedUpgrades ?? TOWER_UPGRADE_NODES
+      .filter((node) => node.tier === 1)
       .map((node) => node.id),
     phase: 'ready',
     lives: startingLives,
@@ -275,10 +297,30 @@ export function createSimulation(options: SimulationOptions = {}): GameState {
 }
 export const createGameState = createSimulation
 
-function inObstacle(point: Point, map: GameMap): boolean {
-  if (map.obstacles.some((obstacle) =>
-    point.x >= obstacle.x && point.x <= obstacle.x + obstacle.width &&
-    point.y >= obstacle.y && point.y <= obstacle.y + obstacle.height)) return true
+function inObstacle(point: Point, map: GameMap, towers: readonly TowerInstance[]): boolean {
+  const margin = 14
+  if (
+    point.x < 24 ||
+    point.y < 24 ||
+    point.x > map.width - 24 ||
+    point.y > map.height - 24
+  ) {
+    return true
+  }
+  if (
+    map.obstacles.some(
+      (obstacle) =>
+        point.x >= obstacle.x - margin &&
+        point.x <= obstacle.x + obstacle.width + margin &&
+        point.y >= obstacle.y - margin &&
+        point.y <= obstacle.y + obstacle.height + margin,
+    )
+  ) {
+    return true
+  }
+  if (towers.some((tower) => Math.hypot(point.x - tower.position.x, point.y - tower.position.y) < 46)) {
+    return true
+  }
   return map.paths.some((path) => {
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1]
@@ -287,13 +329,12 @@ function inObstacle(point: Point, map: GameMap): boolean {
       const t = lengthSquared === 0 ? 0 : clamp(((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / lengthSquared, 0, 1)
       const x = a.x + t * (b.x - a.x)
       const y = a.y + t * (b.y - a.y)
-      if (Math.hypot(point.x - x, point.y - y) <= 28) return true
+      if (Math.hypot(point.x - x, point.y - y) <= 34) return true
     }
     return false
   })
 }
 
-/** Place a tower outside all paths and map obstacles. */
 export function getTowerPlacementError(
   state: GameState,
   family: TowerFamilyId,
@@ -311,7 +352,7 @@ export function getTowerPlacementError(
   ) {
     return 'outside map'
   }
-  if (inObstacle(position, state.map)) return 'obstacle or path'
+  if (inObstacle(position, state.map, state.towers)) return 'obstacle or path'
   if (!state.sandbox && state.coins < definition.cost) return 'insufficient coins'
   return null
 }
@@ -326,23 +367,25 @@ export function placeTower(
     return { ...state, lastPlacementValid: false, lastPlacementReason: placementError }
   }
   const definition = TOWER_FAMILIES[family]
-  const baseOps: readonly AllowedOp[] =
-    family === 'add' ? ['+'] :
-    family === 'sub' ? ['-'] : []
-  const allowedOps = family === 'eq' ? ([] as readonly AllowedOp[]) : baseOps
+  const stage = definition.baseStage
+  const stats = computeTowerStats(stage, 0)
   const tower: TowerInstance = {
     id: id(),
     family,
+    stage,
+    stageTier: 0,
     position,
     targeting: 'first',
-    range: definition.range,
-    cooldownMs: definition.cooldownMs,
+    range: stats.range,
+    cooldownMs: stats.cooldownMs,
     cooldownRemainingMs: 0,
-    allowedOps,
+    allowedOps: toAstOps(stats.allowedOps),
     reductions: 0,
     kills: 0,
     xpEarned: 0,
-    upgradeTiers: { A: 0, B: 0, C: 0 },
+    angle: 0,
+    lastFiredAtMs: -1000,
+    totalInvested: definition.cost,
   }
   return {
     ...state,
@@ -358,10 +401,14 @@ export function setTowerTargeting(state: GameState, towerId: number, targeting: 
 }
 export const setTargeting = setTowerTargeting
 
+export function getTowerSellRefund(tower: TowerInstance): number {
+  return Math.floor((tower.totalInvested * 7) / 10)
+}
+
 export function sellTower(state: GameState, towerId: number): GameState {
   const tower = state.towers.find((entry) => entry.id === towerId)
   if (!tower) return state
-  const refund = Math.floor((TOWER_FAMILIES[tower.family].cost * 7) / 10)
+  const refund = getTowerSellRefund(tower)
   return {
     ...state,
     coins: state.sandbox ? state.coins : state.coins + refund,
@@ -370,62 +417,97 @@ export function sellTower(state: GameState, towerId: number): GameState {
   }
 }
 
-export function getTowerUpgradeCost(family: TowerFamilyId, tier: number): number {
-  const tierCosts = [35, 55, 85, 125, 180]
-  if (!Number.isInteger(tier) || tier < 1 || tier > tierCosts.length) {
-    throw new RangeError('Upgrade tier must be an integer from 1 to 5')
-  }
-  return tierCosts[tier - 1] + (family === 'eq' ? 15 : 0)
+export function getNextTowerUpgrade(
+  tower: TowerInstance,
+): TowerStageDefinitionUpgrade | null {
+  if (tower.stageTier >= 3) return null
+  return TOWER_STAGES[tower.stage].upgrades[tower.stageTier as 0 | 1 | 2]
 }
+
+type TowerStageDefinitionUpgrade = (typeof TOWER_STAGES)[TowerStageId]['upgrades'][number]
 
 export function upgradeTower(
   state: GameState,
   towerId: number,
-  path: UpgradePathId,
 ): GameState {
   const tower = state.towers.find((entry) => entry.id === towerId)
   if (!tower || state.paused || state.phase === 'paused' || state.phase === 'won' || state.phase === 'lost') {
     return state
   }
-
-  const tier = tower.upgradeTiers[path] + 1
-  if (tier > 5) return state
-  const node = TOWER_FAMILIES[tower.family].upgrades[path.charCodeAt(0) - 65][tier - 1]
+  if (tower.stageTier >= 3) return state
+  const nextTier = (tower.stageTier + 1) as 1 | 2 | 3
+  const node = TOWER_STAGES[tower.stage].upgrades[nextTier - 1]
   if (!state.unlockedUpgrades.includes(node.id)) return state
+  if (!state.sandbox && state.coins < node.coinCost) return state
 
-  const otherPaths = (['A', 'B', 'C'] as const).filter(
-    (candidate) => candidate !== path && tower.upgradeTiers[candidate] > 0,
-  )
-  if (otherPaths.length >= 2 || (tier > 2 && otherPaths.length > 0)) return state
-
-  const cost = getTowerUpgradeCost(tower.family, tier)
-  if (!state.sandbox && state.coins < cost) return state
-
-  const upgradeTiers = { ...tower.upgradeTiers, [path]: tier }
-  const definition = TOWER_FAMILIES[tower.family]
-  const baseOperator = tower.family === 'add' ? '+' : tower.family === 'sub' ? '-' : null
-  const allowedOps = new Set<AllowedOp>()
-  if (baseOperator) allowedOps.add(baseOperator)
-  for (const [pathIndex, pathId] of (['A', 'B', 'C'] as const).entries()) {
-    for (let index = 0; index < upgradeTiers[pathId]; index++) {
-      for (const operator of definition.upgrades[pathIndex][index].operatorsUnlocked) {
-        const operation = towerOperatorToAstOperation(operator)
-        if (operation) allowedOps.add(operation)
-      }
-    }
-  }
-
+  const stats = computeTowerStats(tower.stage, nextTier)
+  const stageDef = TOWER_STAGES[tower.stage]
   const updatedTower: TowerInstance = {
     ...tower,
-    upgradeTiers,
-    allowedOps: [...allowedOps],
-    range: definition.range + upgradeTiers.A * 12,
-    cooldownMs: Math.max(300, Math.round(definition.cooldownMs * (1 - upgradeTiers.A * 0.1))),
+    stageTier: nextTier,
+    range: stats.range,
+    cooldownMs: stats.cooldownMs,
+    allowedOps: toAstOps(stats.allowedOps),
+    totalInvested: tower.totalInvested + node.coinCost,
   }
   return {
     ...state,
-    coins: state.sandbox ? state.coins : state.coins - cost,
+    coins: state.sandbox ? state.coins : state.coins - node.coinCost,
     towers: state.towers.map((entry) => entry.id === towerId ? updatedTower : entry),
+    effects: [
+      ...state.effects,
+      {
+        id: id(),
+        kind: 'onomatopoeia',
+        text: `NIV ${nextTier}!`,
+        color: stageDef.color,
+        position: tower.position,
+        remainingMs: 700,
+        maxMs: 700,
+      },
+    ],
+  }
+}
+
+export function evolveTower(
+  state: GameState,
+  towerId: number,
+): GameState {
+  const tower = state.towers.find((entry) => entry.id === towerId)
+  if (!tower || state.paused || state.phase === 'paused' || state.phase === 'won' || state.phase === 'lost') {
+    return state
+  }
+  const currentStageDef = TOWER_STAGES[tower.stage]
+  if (!currentStageDef.nextStage) return state
+  const nextStageDef = TOWER_STAGES[currentStageDef.nextStage]
+  if (!state.sandbox && state.coins < nextStageDef.evolveCost) return state
+
+  const stats = computeTowerStats(nextStageDef.id, 0)
+  const updatedTower: TowerInstance = {
+    ...tower,
+    stage: nextStageDef.id,
+    stageTier: 0,
+    range: stats.range,
+    cooldownMs: stats.cooldownMs,
+    allowedOps: toAstOps(stats.allowedOps),
+    totalInvested: tower.totalInvested + nextStageDef.evolveCost,
+  }
+  return {
+    ...state,
+    coins: state.sandbox ? state.coins : state.coins - nextStageDef.evolveCost,
+    towers: state.towers.map((entry) => entry.id === towerId ? updatedTower : entry),
+    effects: [
+      ...state.effects,
+      {
+        id: id(),
+        kind: 'onomatopoeia',
+        text: `→ ${nextStageDef.operator}!`,
+        color: nextStageDef.color,
+        position: tower.position,
+        remainingMs: 900,
+        maxMs: 900,
+      },
+    ],
   }
 }
 
@@ -474,6 +556,7 @@ function createEnemy(state: GameState, options: SpawnEnemyOptions): EnemyInstanc
     pathIndex,
     speedMultiplier: ENEMY_ARCHETYPES[archetype].speedMultiplier,
     frozenRemainingMs: 0,
+    slowRemainingMs: 0,
     summonRemainingMs: archetype === 'boss' ? 7000 : 0,
     splitHandled: options.splitHandled ?? false,
     minion: options.minion ?? false,
@@ -552,6 +635,18 @@ export function castBlizzard(state: GameState): GameState {
     blizzardRemainingMs: 5000,
     blizzardCooldownRemainingMs: 25000,
     enemies: state.enemies.map((enemy) => ({ ...enemy, frozenRemainingMs: 5000 })),
+    effects: [
+      ...state.effects,
+      {
+        id: id(),
+        kind: 'blizzard',
+        text: 'GEL CHRONO!',
+        color: '#38bdf8',
+        position: { x: 500, y: 300 },
+        remainingMs: 900,
+        maxMs: 900,
+      },
+    ],
   }
 }
 
@@ -566,7 +661,18 @@ export function castSimplify(state: GameState): GameState {
     ...state,
     enemies,
     simplifyCooldownRemainingMs: 20000,
-    effects: [...state.effects, { id: id(), kind: 'simplify', position: { x: 500, y: 300 }, remainingMs: 800 }],
+    effects: [
+      ...state.effects,
+      {
+        id: id(),
+        kind: 'simplify',
+        text: 'ÉCLAIR!',
+        color: '#f59e0b',
+        position: { x: 500, y: 300 },
+        remainingMs: 850,
+        maxMs: 850,
+      },
+    ],
   }
 }
 export const castSimplification = castSimplify
@@ -574,13 +680,13 @@ export const castSimplification = castSimplify
 function splitEnemy(enemy: EnemyInstance, neutralized = false): readonly EnemyInstance[] {
   if (enemy.archetype !== 'splitter' || enemy.splitHandled || neutralized) return []
   const valueAst: ExprNode = { kind: 'value', value: evaluateAst(enemy.ast) }
-  return [0, 1].map(() => ({
+  return [0, 1].map((_, index) => ({
     ...enemy,
     id: id(),
     archetype: 'normal',
     ast: valueAst,
-    progress: clamp(enemy.progress - 0.01, 0, 1),
-    speedMultiplier: ENEMY_ARCHETYPES.normal.speedMultiplier,
+    progress: clamp(enemy.progress - 0.015 - index * 0.012, 0, 1),
+    speedMultiplier: ENEMY_ARCHETYPES.normal.speedMultiplier * 1.15,
     splitHandled: true,
   }))
 }
@@ -599,7 +705,7 @@ function finishState(state: GameState, victory: boolean): GameState {
   return { ...state, phase: victory ? 'won' : 'lost', paused: true, finish }
 }
 
-/** Validates an exact rational or integer answer against every visible solved enemy. */
+/** Validates an exact rational or integer answer against every visible enemy (including multi-term expressions). */
 export function submitAnswer(state: GameState, answer: string): GameState {
   if (state.phase === 'won' || state.phase === 'lost') return state
   let parsed
@@ -607,29 +713,48 @@ export function submitAnswer(state: GameState, answer: string): GameState {
     return submitError(state)
   }
   const matches = state.enemies.filter((enemy) => {
-    if (countTerms(enemy.ast) !== 1) return false
     try { return equals(evaluateAst(enemy.ast), parsed) } catch { return false }
   })
   if (matches.length === 0) return submitError(state)
 
-  let next = state
   const combo = clamp(state.stats.combo + 1, 1, 20)
   const multiplier = Math.min(2, 1 + (combo - 1) * 0.1)
-  const baseReward = 12
+  let totalCoinReward = 0
   let extraEnemies: readonly EnemyInstance[] = []
   const splitterNeutralized = state.towers.some(
-    (tower) => tower.family === 'sub' && tower.upgradeTiers.B >= 3,
+    (tower) => computeTowerStats(tower.stage, tower.stageTier).neutralizesSplitters,
   )
   for (const enemy of matches) {
+    const terms = countTerms(enemy.ast)
+    const enemyBaseReward = 12 + Math.max(0, terms - 1) * 10
+    totalCoinReward += Math.round(enemyBaseReward * 1.5 * multiplier)
     extraEnemies = [...extraEnemies, ...splitEnemy(enemy, splitterNeutralized)]
   }
-  next = {
+  const killEffects: EffectInstance[] = matches.map((enemy, idx) => {
+    const terms = countTerms(enemy.ast)
+    const label = matches.length > 1 && idx === 0
+      ? `MULTI ×${matches.length}!`
+      : terms > 1
+        ? `MENTAL ×${terms}!`
+        : 'EXACT!'
+    return {
+      id: id(),
+      kind: 'onomatopoeia',
+      text: label,
+      color: terms > 1 ? '#f59e0b' : '#16a34a',
+      position: enemy.position,
+      remainingMs: 800,
+      maxMs: 800,
+    }
+  })
+  return {
     ...state,
-    coins: state.sandbox ? state.coins : state.coins + Math.round(matches.length * baseReward * 1.5 * multiplier),
+    coins: state.sandbox ? state.coins : state.coins + totalCoinReward,
     enemies: [
       ...state.enemies.filter((enemy) => !matches.some((match) => match.id === enemy.id)),
       ...extraEnemies,
     ],
+    effects: [...state.effects, ...killEffects],
     stats: {
       ...state.stats,
       manualKills: state.stats.manualKills + matches.length,
@@ -639,7 +764,6 @@ export function submitAnswer(state: GameState, answer: string): GameState {
       totalResolved: state.stats.totalResolved + matches.length,
     },
   }
-  return next
 }
 export const validateAnswer = submitAnswer
 
@@ -652,23 +776,87 @@ function submitError(state: GameState): GameState {
       manualErrors: state.stats.manualErrors + 1,
       combo: 0,
     },
-    effects: [...state.effects, { id: id(), kind: 'error', position: { x: 500, y: 300 }, remainingMs: 500 }],
+    effects: [
+      ...state.effects,
+      { id: id(), kind: 'error', text: 'OUPS!', color: '#e11d48', position: { x: 500, y: 300 }, remainingMs: 550, maxMs: 550 },
+    ],
   }
 }
 
-function chooseTarget(tower: TowerInstance, enemies: readonly EnemyInstance[]): EnemyInstance | undefined {
+function segmentIntersectsRect(a: Point, b: Point, rect: MapObstacle): boolean {
+  const minX = rect.x
+  const maxX = rect.x + rect.width
+  const minY = rect.y
+  const maxY = rect.y + rect.height
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  let t0 = 0
+  let t1 = 1
+
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0
+    const r = q / p
+    if (p < 0) {
+      if (r > t1) return false
+      if (r > t0) t0 = r
+    } else {
+      if (r < t0) return false
+      if (r < t1) t1 = r
+    }
+    return true
+  }
+
+  return (
+    clip(-dx, a.x - minX) &&
+    clip(dx, maxX - a.x) &&
+    clip(-dy, a.y - minY) &&
+    clip(dy, maxY - a.y)
+  )
+}
+
+function hasLineOfSight(a: Point, b: Point, obstacles: readonly MapObstacle[]): boolean {
+  return !obstacles.some((obstacle) => segmentIntersectsRect(a, b, obstacle))
+}
+
+function chooseTargets(
+  tower: TowerInstance,
+  enemies: readonly EnemyInstance[],
+  obstacles: readonly MapObstacle[],
+  maxTargets: number,
+  emergencyTwoTerms: boolean,
+): readonly EnemyInstance[] {
   const candidates = enemies.filter((enemy) => {
     if (Math.hypot(enemy.position.x - tower.position.x, enemy.position.y - tower.position.y) > tower.range) return false
+    if (!hasLineOfSight(tower.position, enemy.position, obstacles)) return false
     if (tower.family === 'eq') {
       return countTerms(enemy.ast) === 1 ||
-        (tower.upgradeTiers.C >= 3 && countTerms(enemy.ast) === 2)
+        (emergencyTwoTerms && countTerms(enemy.ast) === 2)
     }
     return getReducibleNodes(enemy.ast, tower.allowedOps).length > 0
   })
-  if (candidates.length === 0) return undefined
-  if (tower.targeting === 'strong') return [...candidates].sort((a, b) => countTerms(b.ast) - countTerms(a.ast))[0]
-  if (tower.targeting === 'last') return [...candidates].sort((a, b) => a.progress - b.progress)[0]
-  return [...candidates].sort((a, b) => b.progress - a.progress)[0]
+  if (candidates.length === 0) return []
+  const sorted = [...candidates].sort((a, b) => {
+    if (tower.targeting === 'strong') return countTerms(b.ast) - countTerms(a.ast)
+    if (tower.targeting === 'last') return a.progress - b.progress
+    return b.progress - a.progress
+  })
+  return sorted.slice(0, maxTargets)
+}
+
+function stageOnomatopoeia(stage: TowerStageId, count: number): string {
+  const prefix = (() => {
+    switch (stage) {
+      case 'add': return '+!'
+      case 'mul': return '×!'
+      case 'pow': return 'ZAP!'
+      case 'sub': return '-!'
+      case 'div': return '÷!'
+      case 'sqrt': return '√!'
+      case 'eq': return '=!'
+      case 'eq_master': return '≡!'
+    }
+  })()
+  return count > 1 ? `${prefix}×${count}` : prefix
 }
 
 export function stepSimulation(state: GameState, deltaMs: number): GameState {
@@ -691,10 +879,14 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
 
     let enemies = next.enemies.map((enemy) => {
       const frozen = enemy.frozenRemainingMs > 0
+      const slowed = enemy.slowRemainingMs > 0
       let newProgress = enemy.progress
       if (!frozen) {
-        const baseSpeed = enemy.archetype === 'boss' ? 0.018 : enemy.archetype === 'fast' ? 0.09 : enemy.archetype === 'tank' ? 0.032 : 0.055
-        newProgress = clamp(enemy.progress + (baseSpeed * enemy.speedMultiplier * dt) / 1000, 0, 1)
+        const terms = countTerms(enemy.ast)
+        const layerSpeedFactor = terms <= 1 ? 0.94 : terms === 2 ? 1.04 : terms === 3 ? 1.14 : terms === 4 ? 1.2 : 1.12
+        const baseSpeed = enemy.archetype === 'boss' ? 0.017 : enemy.archetype === 'fast' ? 0.088 : enemy.archetype === 'tank' ? 0.031 : 0.052
+        const slowFactor = slowed ? 0.55 : 1
+        newProgress = clamp(enemy.progress + (baseSpeed * enemy.speedMultiplier * layerSpeedFactor * slowFactor * dt) / 1000, 0, 1)
       }
       const path = next.map.paths[Math.min(enemy.pathIndex, next.map.paths.length - 1)] ?? []
       return {
@@ -702,6 +894,7 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
         progress: newProgress,
         position: interpolatePath(path, newProgress),
         frozenRemainingMs: Math.max(0, enemy.frozenRemainingMs - dt),
+        slowRemainingMs: Math.max(0, enemy.slowRemainingMs - dt),
         summonRemainingMs: Math.max(0, enemy.summonRemainingMs - dt),
       }
     })
@@ -723,7 +916,6 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
       }
     }
 
-    // Leaks damage the base by the enemy's remaining terms.
     let leakedLives = next.lives
     const survivors: EnemyInstance[] = []
     for (const enemy of enemies) {
@@ -733,7 +925,6 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
     }
     enemies = survivors
 
-    // Boss summons enter immediately in front of the boss.
     for (const enemy of enemies) {
       if (enemy.archetype === 'boss' && countTerms(enemy.ast) > 1 && enemy.summonRemainingMs === 0) {
         enemies = enemies.map((entry) => entry.id === enemy.id
@@ -758,75 +949,115 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
       cooldownRemainingMs: Math.max(0, tower.cooldownRemainingMs - dt),
     }))
     let projectiles = [...next.projectiles]
-    let effects = next.effects.map((effect) => ({ ...effect, remainingMs: effect.remainingMs - dt })).filter((effect) => effect.remainingMs > 0)
+    let effects = next.effects
+      .map((effect) => ({ ...effect, remainingMs: effect.remainingMs - dt }))
+      .filter((effect) => effect.remainingMs > 0)
     let towerKills = next.stats.towerKills
     let totalResolved = next.stats.totalResolved
     let towerXp = { ...next.stats.towerXp }
     let mvpId = next.stats.towerMvpId
 
+    const splitterNeutralized = towers.some(
+      (entry) => computeTowerStats(entry.stage, entry.stageTier).neutralizesSplitters,
+    )
+
     for (let ti = 0; ti < towers.length; ti++) {
       let tower = towers[ti]
       if (tower.cooldownRemainingMs > 0) continue
-      const target = chooseTarget(tower, enemies)
-      if (!target) continue
+      const towerStats = computeTowerStats(tower.stage, tower.stageTier)
+      const targets = chooseTargets(
+        tower,
+        enemies,
+        next.map.obstacles,
+        towerStats.maxTargets,
+        towerStats.emergencyTwoTerms,
+      )
+      if (targets.length === 0) continue
+
+      const primaryTarget = targets[0]
+      const aimAngle = Math.atan2(
+        primaryTarget.position.y - tower.position.y,
+        primaryTarget.position.x - tower.position.x,
+      )
+
       if (tower.family === 'eq') {
-        const splitterNeutralized = towers.some(
-          (entry) => entry.family === 'sub' && entry.upgradeTiers.B >= 3,
-        )
-        const targetValue = evaluateAst(target.ast)
-        const defeated = tower.upgradeTiers.B >= 4
-          ? enemies.filter((enemy) =>
-              countTerms(enemy.ast) === 1 && equals(evaluateAst(enemy.ast), targetValue))
-          : [target]
-        const xpMultiplier = tower.upgradeTiers.B >= 3 ? 2 : 1
-        const rewardMultiplier =
-          1 +
-          (tower.upgradeTiers.B >= 1 ? 0.2 : 0) +
-          (tower.upgradeTiers.B >= 3 ? 0.4 : 0) +
-          (tower.upgradeTiers.B >= 5 ? 0.4 : 0)
+        const targetIds = new Set<number>()
+        for (const target of targets) {
+          targetIds.add(target.id)
+          if (towerStats.multiValidate) {
+            const targetValue = evaluateAst(target.ast)
+            for (const enemy of enemies) {
+              if (countTerms(enemy.ast) === 1 && equals(evaluateAst(enemy.ast), targetValue)) {
+                targetIds.add(enemy.id)
+              }
+            }
+          }
+        }
+        const defeated = enemies.filter((enemy) => targetIds.has(enemy.id))
         enemies = [
-          ...enemies.filter((enemy) => !defeated.some((entry) => entry.id === enemy.id)),
+          ...enemies.filter((enemy) => !targetIds.has(enemy.id)),
           ...defeated.flatMap((enemy) => splitEnemy(enemy, splitterNeutralized)),
         ]
         tower = {
           ...tower,
+          angle: aimAngle,
+          lastFiredAtMs: next.elapsedMs,
           kills: tower.kills + defeated.length,
           cooldownRemainingMs: tower.cooldownMs,
-          xpEarned: tower.xpEarned + defeated.length * xpMultiplier,
+          xpEarned: tower.xpEarned + defeated.length * towerStats.xpMultiplier,
         }
         towerKills += defeated.length
         totalResolved += defeated.length
-        towerXp.eq += defeated.length * xpMultiplier
+        towerXp.eq += defeated.length * towerStats.xpMultiplier
         if (!next.sandbox) {
           next = {
             ...next,
-            coins: next.coins + Math.round(12 * rewardMultiplier * defeated.length),
+            coins: next.coins + Math.round(12 * towerStats.coinBonusMultiplier * defeated.length),
           }
         }
-        effects = [...effects, {
-          id: id(),
-          kind: 'onomatopoeia',
-          text: defeated.length > 1 ? `=×${defeated.length}` : '=!',
-          position: target.position,
-          remainingMs: 650,
-        }]
+        effects = [
+          ...effects,
+          {
+            id: id(),
+            kind: 'onomatopoeia',
+            text: defeated.length > 1 ? `≡×${defeated.length}!` : '=!',
+            color: TOWER_STAGES[tower.stage].color,
+            position: primaryTarget.position,
+            remainingMs: 700,
+            maxMs: 700,
+          },
+        ]
       } else {
-        const reducibles = getReducibleNodes(target.ast, tower.allowedOps)
-        if (reducibles.length === 0) continue
-        projectiles = [...projectiles, {
-          id: id(),
-          towerId: tower.id,
-          targetId: target.id,
-          position: tower.position,
-          speed: 500,
-          impactReduced: false,
-        }]
-        tower = { ...tower, cooldownRemainingMs: tower.cooldownMs }
+        let fired = false
+        for (const target of targets) {
+          if (getReducibleNodes(target.ast, tower.allowedOps).length === 0) continue
+          fired = true
+          projectiles = [
+            ...projectiles,
+            {
+              id: id(),
+              towerId: tower.id,
+              towerStage: tower.stage,
+              targetId: target.id,
+              origin: tower.position,
+              position: tower.position,
+              speed: 560,
+              impactReduced: false,
+            },
+          ]
+        }
+        if (fired) {
+          tower = {
+            ...tower,
+            angle: aimAngle,
+            lastFiredAtMs: next.elapsedMs,
+            cooldownRemainingMs: tower.cooldownMs,
+          }
+        }
       }
       towers[ti] = tower
     }
 
-    // Move projectiles and reduce exactly one currently legal AST operation on impact.
     const remainingProjectiles: ProjectileInstance[] = []
     for (const projectile of projectiles) {
       const target = enemies.find((enemy) => enemy.id === projectile.targetId)
@@ -834,38 +1065,44 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
       const dx = target.position.x - projectile.position.x
       const dy = target.position.y - projectile.position.y
       const distance = Math.hypot(dx, dy)
-      const move = projectile.speed * dt / 1000
+      const move = (projectile.speed * dt) / 1000
       if (distance <= move) {
         const tower = towers.find((entry) => entry.id === projectile.towerId)
-        if (tower) {
-          let reducedAst = target.ast
-          let reductionsApplied = 0
-          const reductionLimit = tower.upgradeTiers.A >= 4 ? 2 : 1
-          while (reductionsApplied < reductionLimit) {
-            if (getReducibleNodes(reducedAst, tower.allowedOps).length === 0) break
-            const nextAst = reduceOneStep(reducedAst, tower.allowedOps)
-            if (nextAst === reducedAst) break
-            reducedAst = nextAst
-            reductionsApplied++
-          }
-          if (reductionsApplied > 0) {
-            enemies = enemies.map((enemy) => enemy.id === target.id ? { ...enemy, ast: reducedAst } : enemy)
-            const updatedTower = {
-              ...tower,
-              reductions: tower.reductions + reductionsApplied,
-              xpEarned: tower.xpEarned + reductionsApplied,
-            }
-            towers = towers.map((entry) => entry.id === tower.id ? updatedTower : entry)
-            towerXp[tower.family] += reductionsApplied
-            effects = [...effects, {
-              id: id(),
-              kind: 'impact',
-              text: reductionsApplied > 1 ? `BAM!×${reductionsApplied}` : 'BAM!',
-              position: target.position,
-              remainingMs: 500,
-            }]
-            if (countTerms(reducedAst) === 1) {
-              // Equality handling is automatic only for equality towers at range.
+        if (tower && hasLineOfSight(projectile.position, target.position, next.map.obstacles)) {
+          const towerStats = computeTowerStats(tower.stage, tower.stageTier)
+          if (getReducibleNodes(target.ast, tower.allowedOps).length > 0) {
+            const reducedAst = reduceOneStep(target.ast, tower.allowedOps)
+            if (reducedAst !== target.ast) {
+              const slowDuration = towerStats.slowsEnemies ? 2600 : 0
+              enemies = enemies.map((enemy) =>
+                enemy.id === target.id
+                  ? {
+                      ...enemy,
+                      ast: reducedAst,
+                      slowRemainingMs: Math.max(enemy.slowRemainingMs, slowDuration),
+                    }
+                  : enemy,
+              )
+              const updatedTower = {
+                ...tower,
+                reductions: tower.reductions + 1,
+                xpEarned: tower.xpEarned + 1,
+              }
+              towers = towers.map((entry) => entry.id === tower.id ? updatedTower : entry)
+              towerXp[tower.family] += 1
+              const stageDef = TOWER_STAGES[tower.stage]
+              effects = [
+                ...effects,
+                {
+                  id: id(),
+                  kind: 'impact',
+                  text: stageOnomatopoeia(tower.stage, 1),
+                  color: stageDef.color,
+                  position: target.position,
+                  remainingMs: 540,
+                  maxMs: 540,
+                },
+              ]
             }
           }
         }
@@ -873,16 +1110,18 @@ export function stepSimulation(state: GameState, deltaMs: number): GameState {
         remainingProjectiles.push({
           ...projectile,
           position: {
-            x: projectile.position.x + dx / distance * move,
-            y: projectile.position.y + dy / distance * move,
+            x: projectile.position.x + (dx / distance) * move,
+            y: projectile.position.y + (dy / distance) * move,
           },
         })
       }
     }
     projectiles = remainingProjectiles
 
-    const mvpCandidate = [...towers].sort((a, b) => b.reductions - a.reductions)[0]
-    if (mvpCandidate) mvpId = mvpCandidate.reductions > 0 ? mvpCandidate.id : mvpId
+    const mvpCandidate = [...towers].sort((a, b) => (b.reductions + b.kills) - (a.reductions + a.kills))[0]
+    if (mvpCandidate && (mvpCandidate.reductions + mvpCandidate.kills) > 0) {
+      mvpId = mvpCandidate.id
+    }
 
     next = {
       ...next,

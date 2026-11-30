@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { EnemyArchetypeId, Language } from '../data'
+import { MAPS } from '../data'
+import type { EnemyArchetypeId, Language, MapId } from '../data'
 import { translate } from '../data/i18n'
 
 export interface SandboxSpawnSettings {
@@ -10,8 +11,10 @@ export interface SandboxSpawnSettings {
 
 export interface SandboxPanelProps {
   language: Language
+  currentMapId?: MapId
   disabled?: boolean
   onSandboxSpawn: (settings: SandboxSpawnSettings) => void
+  onChangeMap?: (mapId: MapId) => void
 }
 
 const ARCHETYPE_IDS: readonly EnemyArchetypeId[] = ['normal', 'fast', 'tank', 'splitter', 'boss']
@@ -23,33 +26,59 @@ const ARCHETYPE_LABELS: Record<EnemyArchetypeId, 'enemyNormal' | 'enemyFast' | '
   boss: 'enemyBoss',
 }
 
-export function SandboxPanel({ language, disabled = false, onSandboxSpawn }: SandboxPanelProps) {
+export function SandboxPanel({
+  language,
+  currentMapId = 'tutorial',
+  disabled = false,
+  onSandboxSpawn,
+  onChangeMap,
+}: SandboxPanelProps) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key)
   const [archetype, setArchetype] = useState<EnemyArchetypeId>('normal')
   const [minTerms, setMinTerms] = useState(1)
-  const [maxTerms, setMaxTerms] = useState(12)
+  const [maxTerms, setMaxTerms] = useState(8)
   const clampTerm = (value: number) => Math.max(1, Math.min(12, value))
 
   return (
-    <section aria-label={t('sandbox')} className="border-2 border-[#252523] bg-[#f6f0df] p-3 shadow-[3px_3px_0_#252523]">
-      <h2 className="mb-3 text-sm font-black">{t('sandbox')}</h2>
+    <section aria-label={t('sandbox')} className="neo-card bg-[#f3ede0] p-3">
+      <h2 className="mb-2.5 text-sm font-black uppercase">{t('sandbox')}</h2>
+
+      {onChangeMap && (
+        <label className="mb-2.5 grid gap-1 text-xs font-bold">
+          {t('mapSelector')}
+          <select
+            value={currentMapId}
+            disabled={disabled}
+            onChange={(event) => onChangeMap(event.target.value as MapId)}
+            className="min-h-10 rounded-lg border-2 border-[#18181b] bg-white px-2"
+          >
+            {MAPS.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.order === 0 ? entry.name : `N${String(entry.order).padStart(2, '0')} · ${entry.name}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       <label className="grid gap-1 text-xs font-bold">
         {t('enemyType')}
         <select
           value={archetype}
           disabled={disabled}
           onChange={(event) => setArchetype(event.target.value as EnemyArchetypeId)}
-          className="min-h-11 border-2 border-[#252523] bg-[#fffdf8] px-2"
+          className="min-h-10 rounded-lg border-2 border-[#18181b] bg-white px-2"
         >
           {ARCHETYPE_IDS.map((id) => (
             <option key={id} value={id}>{t(ARCHETYPE_LABELS[id])}</option>
           ))}
         </select>
       </label>
-      <fieldset className="mt-3">
-        <legend className="mb-2 text-xs font-bold">{t('termCount')}</legend>
+
+      <fieldset className="mt-2.5">
+        <legend className="mb-1 text-xs font-bold">{t('termCount')}</legend>
         <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs">
+          <label className="text-xs font-semibold">
             {t('minimum')}
             <input
               aria-label={`${t('minimum')} ${t('termCount')}`}
@@ -59,10 +88,10 @@ export function SandboxPanel({ language, disabled = false, onSandboxSpawn }: San
               value={minTerms}
               disabled={disabled}
               onChange={(event) => setMinTerms(clampTerm(Number(event.target.value) || 1))}
-              className="mt-1 min-h-11 w-full border-2 border-[#252523] bg-[#fffdf8] px-2"
+              className="mt-1 min-h-10 w-full rounded-lg border-2 border-[#18181b] bg-white px-2"
             />
           </label>
-          <label className="text-xs">
+          <label className="text-xs font-semibold">
             {t('maximum')}
             <input
               aria-label={`${t('maximum')} ${t('termCount')}`}
@@ -72,11 +101,12 @@ export function SandboxPanel({ language, disabled = false, onSandboxSpawn }: San
               value={maxTerms}
               disabled={disabled}
               onChange={(event) => setMaxTerms(clampTerm(Number(event.target.value) || 12))}
-              className="mt-1 min-h-11 w-full border-2 border-[#252523] bg-[#fffdf8] px-2"
+              className="mt-1 min-h-10 w-full rounded-lg border-2 border-[#18181b] bg-white px-2"
             />
           </label>
         </div>
       </fieldset>
+
       <button
         type="button"
         disabled={disabled}
@@ -85,7 +115,7 @@ export function SandboxPanel({ language, disabled = false, onSandboxSpawn }: San
           minTerms: Math.min(minTerms, maxTerms),
           maxTerms: Math.max(minTerms, maxTerms),
         })}
-        className="mt-3 min-h-11 w-full border-2 border-[#252523] bg-[#70b85d] px-3 font-bold shadow-[2px_2px_0_#252523] disabled:opacity-45"
+        className="neo-btn mt-3 w-full bg-[#4ade80] px-3 py-2 text-sm font-black"
       >
         {t('spawnEnemy')}
       </button>

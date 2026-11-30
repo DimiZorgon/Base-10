@@ -7,6 +7,7 @@ interface NumpadProps {
   grade: StudyGrade
   language?: Language
   value: string
+  feedback?: 'correct' | 'error' | null
   onChange: (value: string) => void
   onSubmit: () => void
   disabled?: boolean
@@ -20,6 +21,7 @@ export default function Numpad({
   grade,
   language = 'fr',
   value,
+  feedback = null,
   onChange,
   onSubmit,
   disabled = false,
@@ -37,8 +39,22 @@ export default function Numpad({
   const canSubmit = !disabled && isSubmittable(value)
 
   return (
-    <section className="numpad" aria-label={translate(language, 'enterAnswer')}>
-      <output className="numpad-display" aria-label={translate(language, 'enterAnswer')} aria-live="polite">
+    <section
+      className={`numpad ${feedback === 'error' ? 'animate-comic-shake' : ''}`}
+      aria-label={translate(language, 'enterAnswer')}
+    >
+      <output
+        className="numpad-display"
+        aria-label={translate(language, 'enterAnswer')}
+        aria-live="polite"
+        style={{
+          backgroundColor: feedback === 'error'
+            ? '#fee2e2'
+            : feedback === 'correct'
+              ? '#dcfce7'
+              : '#fffdf8',
+        }}
+      >
         {value || '…'}
       </output>
       <div className="numpad-grid">

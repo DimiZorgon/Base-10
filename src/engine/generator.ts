@@ -31,8 +31,10 @@ function rng(seed: number): () => number {
 }
 
 function termCount(enemyClass: EnemyClass, wave: number): number {
-  const growth = Math.max(0, Math.floor(wave / 8))
-  if (enemyClass === 'fast') return 2
+  if (wave <= 2) return 1
+  if (wave <= 4) return enemyClass === 'fast' ? 1 : 2
+  const growth = Math.max(0, Math.floor((wave - 4) / 7))
+  if (enemyClass === 'fast') return Math.min(3, 1 + Math.floor(wave / 14))
   if (enemyClass === 'normal') return Math.min(4, 2 + growth)
   if (enemyClass === 'tank') return Math.min(7, 4 + growth)
   if (enemyClass === 'splitter') return Math.min(5, 3 + growth)
@@ -84,25 +86,33 @@ export function generateExpression(
     options?.maxTerms,
     random,
   )
-  let node: ExprNode = valueNode(1 + Math.floor(random() * 9))
+
+  const initialMax = target === 1 ? 15 : 9
+  let initialNum = 1 + Math.floor(random() * initialMax)
+  if (grade !== 'primaire' && target === 1 && random() < 0.35) {
+    initialNum = -initialNum
+  }
+  let node: ExprNode = valueNode(initialNum)
+
+  // Wait 4-5 rounds before introducing multiplication/division/powers
+  const allowMul = wave >= 5
+  const allowDiv = wave >= 7
+  const allowAdvanced = wave >= 10
 
   for (let i = 1; i < target; i++) {
     const n = 1 + Math.floor(random() * 9)
     let op: BinaryOperator
-    if (grade === 'primaire') {
-      const choices: BinaryOperator[] = ['+', '-']
-      if (i % 3 === 1) choices.push('*')
-      if (i % 4 === 2) choices.push('/')
-      op = choices[Math.floor(random() * choices.length)]
-    } else {
-      const choices: BinaryOperator[] = ['+', '-', '*', '/']
-      if (grade === 'lycee' && i % 4 === 3) choices.push('^')
-      op = choices[Math.floor(random() * choices.length)]
-    }
+    const choices: BinaryOperator[] = ['+', '-']
+    if (allowMul && i % 3 === 1) choices.push('*')
+    if (allowDiv && i % 4 === 2) choices.push('/')
+    if (allowAdvanced && grade === 'lycee' && i % 4 === 3) choices.push('^')
+    op = choices[Math.floor(random() * choices.length)]
 
     let rightValue = n
-    if (grade === 'lycee' && i % 5 === 4) rightValue = 1 + Math.floor(random() * 4)
-    let right: ExprNode = grade === 'lycee' && i % 5 === 4
+    if (allowDiv && grade === 'lycee' && i % 5 === 4) {
+      rightValue = 1 + Math.floor(random() * 4)
+    }
+    let right: ExprNode = allowDiv && grade === 'lycee' && i % 5 === 4
       ? binaryNode('/', valueNode(n), valueNode(rightValue))
       : valueNode(rightValue)
 
@@ -115,7 +125,7 @@ export function generateExpression(
         const leftValue = evaluateAst(node)
         const num = leftValue.num
         const den = leftValue.den
-        if (den !== 1n || num === 0n) op = '*'
+        if (den !== 1n || num <= 0n) op = allowMul ? '*' : '+'
         else {
           let divisor = 1n
           for (let d = 1n; d <= num; d++) if (num % d === 0n && d <= BigInt(n)) divisor = d
@@ -124,12 +134,10 @@ export function generateExpression(
       }
     }
 
-    if (grade === 'college' && i % 6 === 5) {
+    if (allowAdvanced && grade === 'college' && i % 6 === 5) {
       op = '^'
       right = valueNode(i % 12 === 5 ? 2 : 3)
-    } else if (grade === 'college' && i % 7 === 6) {
-      right = unaryNode('sqrt', valueNode(n * n))
-    } else if (grade === 'lycee' && i % 7 === 6) {
+    } else if (allowAdvanced && grade !== 'primaire' && i % 7 === 6) {
       right = unaryNode('sqrt', valueNode(n * n))
     }
     node = binaryNode(op, node, right)
@@ -140,8 +148,8 @@ export function generateExpression(
     }
   }
 
-  if (grade === 'college' && target >= 3) node = parenNode(node)
-  if (grade === 'lycee' && target >= 4) node = parenNode(node)
+  if (allowAdvanced && grade === 'college' && target >= 3) node = parenNode(node)
+  if (allowAdvanced && grade === 'lycee' && target >= 4) node = parenNode(node)
   return node
 }
 

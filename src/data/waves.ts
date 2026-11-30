@@ -7,10 +7,22 @@ import type {
   WaveSpawn,
 } from './types'
 
+export const CAMPAIGN_ROUNDS_BY_GRADE: Readonly<Record<Grade, number>> = {
+  primaire: 30,
+  college: 40,
+  lycee: 50,
+}
+
+export function getCampaignRoundCount(grade: Grade): number {
+  return CAMPAIGN_ROUNDS_BY_GRADE[grade]
+}
+
 export const TUTORIAL_WAVES: readonly WaveDefinition[] = [
-  { number: 1, spawns: [{ archetype: 'normal', count: 2, intervalMs: 2600, startDelayMs: 0, minTerms: 2, maxTerms: 2 }] },
-  { number: 2, spawns: [{ archetype: 'normal', count: 3, intervalMs: 2200, startDelayMs: 0, minTerms: 2, maxTerms: 3 }] },
-  { number: 3, spawns: [{ archetype: 'fast', count: 2, intervalMs: 1900, startDelayMs: 0, minTerms: 1, maxTerms: 2 }] },
+  { number: 1, spawns: [{ archetype: 'normal', count: 5, intervalMs: 1800, startDelayMs: 0, minTerms: 1, maxTerms: 1 }] },
+  { number: 2, spawns: [{ archetype: 'normal', count: 6, intervalMs: 1600, startDelayMs: 0, minTerms: 1, maxTerms: 2 }] },
+  { number: 3, spawns: [{ archetype: 'fast', count: 5, intervalMs: 1400, startDelayMs: 0, minTerms: 1, maxTerms: 2 }] },
+  { number: 4, spawns: [{ archetype: 'normal', count: 7, intervalMs: 1300, startDelayMs: 0, minTerms: 2, maxTerms: 2 }] },
+  { number: 5, spawns: [{ archetype: 'tank', count: 3, intervalMs: 1900, startDelayMs: 0, minTerms: 2, maxTerms: 3 }] },
 ]
 
 type CampaignMapId = Exclude<MapId, 'tutorial'>
@@ -32,43 +44,103 @@ function createCampaignWaves(
   mapIndex: number,
   grade: Grade,
 ): readonly WaveDefinition[] {
+  const totalRounds = CAMPAIGN_ROUNDS_BY_GRADE[grade]
   const gradeIndex = GRADES.indexOf(grade)
-  const difficulty = mapIndex + 1 + gradeIndex
-  return Array.from({ length: 5 }, (_, index) => {
+
+  return Array.from({ length: totalRounds }, (_, index) => {
     const number = index + 1
-    const terms = Math.min(
-      7,
-      2 + Math.floor((mapIndex + 1) / 3) + Math.floor(index / 2) + gradeIndex,
-    )
+    const progressRatio = number / totalRounds
+    const mapBoost = Math.floor(mapIndex / 3)
     const groups: WaveSpawn[] = []
+
+    // Rounds 1-4: pure simple mental math (1-2 terms, no * or / yet)
+    if (number <= 4) {
+      groups.push({
+        archetype: 'normal',
+        count: 6 + number * 2 + mapBoost,
+        intervalMs: Math.max(950, 1650 - number * 120),
+        startDelayMs: 0,
+        minTerms: number <= 2 ? 1 : 1,
+        maxTerms: number <= 2 ? 1 : 2,
+      })
+      if (number >= 3) {
+        groups.push({
+          archetype: 'fast',
+          count: 3 + number,
+          intervalMs: 1200,
+          startDelayMs: 1600,
+          minTerms: 1,
+          maxTerms: 2,
+        })
+      }
+      return { number, spawns: groups }
+    }
+
+    // Round 5+: longer, denser, Bloons-style varied waves
+    const maxTerms = Math.min(
+      8,
+      2 + Math.floor(progressRatio * 5) + Math.floor(gradeIndex * 0.8) + Math.floor(mapBoost * 0.5),
+    )
+    const baseInterval = Math.max(460, 1450 - number * 22 - mapIndex * 35)
+
+    // Always include a stream of simple 1-2 term marbles so mental math stays rewarding
     groups.push({
       archetype: 'normal',
-      count: 2 + difficulty + index,
-      intervalMs: Math.max(700, 1800 - difficulty * 60 - index * 75),
+      count: 6 + Math.floor(number * 0.65) + mapBoost,
+      intervalMs: baseInterval,
       startDelayMs: 0,
-      minTerms: Math.max(2, terms - 1),
-      maxTerms: terms,
+      minTerms: 1,
+      maxTerms: Math.min(3, Math.max(2, Math.floor(maxTerms / 2))),
     })
-    if (number >= 2) {
+
+    // Fast rushers (yellow/green layers)
+    if (number >= 6 && number % 2 === 0) {
       groups.push({
-        archetype: number === 5 && difficulty >= 6 ? 'boss' : number % 2 === 0 ? 'fast' : 'tank',
-        count: number === 5 && difficulty >= 6 ? 1 : 1 + Math.floor(difficulty / 3),
-        intervalMs: 2100,
-        startDelayMs: 1000,
-        minTerms: number === 5 && difficulty >= 6 ? 6 : Math.max(1, terms - 1),
-        maxTerms: number === 5 && difficulty >= 6 ? 9 : Math.min(7, terms + 1),
+        archetype: 'fast',
+        count: 4 + Math.floor(number * 0.35),
+        intervalMs: Math.max(380, baseInterval - 200),
+        startDelayMs: 1800,
+        minTerms: 1,
+        maxTerms: Math.min(3, maxTerms),
       })
     }
-    if (difficulty >= 5 && number >= 3) {
+
+    // Heavy Tanks (orange/red multi-layer expressions)
+    if (number >= 7 && (number % 3 === 0 || number >= 15)) {
+      groups.push({
+        archetype: 'tank',
+        count: 2 + Math.floor(number / 6) + Math.floor(mapIndex / 4),
+        intervalMs: Math.max(950, baseInterval + 450),
+        startDelayMs: 2400,
+        minTerms: Math.max(3, maxTerms - 2),
+        maxTerms: Math.min(9, maxTerms + 1),
+      })
+    }
+
+    // Splitters
+    if (number >= 9 && (number % 4 === 1 || number >= 20)) {
       groups.push({
         archetype: 'splitter',
-        count: 1 + Math.floor(difficulty / 4),
-        intervalMs: 2500,
-        startDelayMs: 2200,
+        count: 2 + Math.floor(number / 8),
+        intervalMs: 1450,
+        startDelayMs: 3200,
         minTerms: 3,
-        maxTerms: Math.min(7, terms + 1),
+        maxTerms: Math.min(7, maxTerms),
       })
     }
+
+    // Milestone & Final Bosses every 10 rounds
+    if (number % 10 === 0) {
+      groups.push({
+        archetype: 'boss',
+        count: number === totalRounds && mapIndex >= 7 ? 2 : 1,
+        intervalMs: 5500,
+        startDelayMs: 3600,
+        minTerms: Math.min(9, 5 + Math.floor(number / 10) + gradeIndex),
+        maxTerms: Math.min(10, 6 + Math.floor(number / 10) + gradeIndex),
+      })
+    }
+
     return { number, spawns: groups }
   })
 }
@@ -100,11 +172,11 @@ export function getCampaignWaves(
 }
 
 export const ARCADE_WAVE_RULES = {
-  bossEvery: 5,
-  countPerWave: 2,
-  intervalFloorMs: 400,
-  intervalReductionMs: 45,
-  baseIntervalMs: 1800,
+  bossEvery: 10,
+  countPerWave: 5,
+  intervalFloorMs: 380,
+  intervalReductionMs: 30,
+  baseIntervalMs: 1550,
   termsPerThreeWaves: 1,
   maxTerms: 12,
 } as const
@@ -122,8 +194,8 @@ export function createArcadeWave(
   const difficulty = waveNumber + gradeIndex * 2
   const maxTerms = Math.min(
     ARCADE_WAVE_RULES.maxTerms,
-    2 +
-      gradeIndex * 2 +
+    (waveNumber <= 2 ? 1 : 2) +
+      gradeIndex +
       Math.floor((waveNumber - 1) / ARCADE_WAVE_RULES.termsPerThreeWaves),
   )
   const intervalMs = Math.max(
@@ -134,22 +206,42 @@ export function createArcadeWave(
   const bossWave = waveNumber % ARCADE_WAVE_RULES.bossEvery === 0
   const spawns: ArcadeWaveDefinition['spawns'][number][] = [
     {
-      archetype: bossWave ? 'boss' : waveNumber % 4 === 0 ? 'tank' : 'normal',
-      count: bossWave ? 1 : ARCADE_WAVE_RULES.countPerWave + Math.floor(waveNumber / 2),
+      archetype: 'normal',
+      count: ARCADE_WAVE_RULES.countPerWave + Math.floor(waveNumber * 0.7),
       intervalMs,
       startDelayMs: 0,
-      minTerms: bossWave ? Math.max(6, maxTerms - 1) : Math.max(1, maxTerms - 1),
-      maxTerms: bossWave ? Math.max(6, maxTerms) : maxTerms,
+      minTerms: 1,
+      maxTerms: Math.min(4, maxTerms),
     },
   ]
-  if (waveNumber >= 3 && !bossWave) {
+  if (waveNumber >= 4) {
     spawns.push({
-      archetype: waveNumber % 2 === 0 ? 'fast' : 'splitter',
-      count: Math.max(1, Math.floor(waveNumber / 3)),
-      intervalMs: Math.max(550, intervalMs + 250),
-      startDelayMs: 900,
-      minTerms: 1,
-      maxTerms: Math.max(2, Math.min(5, maxTerms)),
+      archetype: waveNumber % 2 === 0 ? 'fast' : 'tank',
+      count: 2 + Math.floor(waveNumber / 3),
+      intervalMs: Math.max(420, intervalMs + 200),
+      startDelayMs: 1100,
+      minTerms: Math.max(1, maxTerms - 2),
+      maxTerms: Math.min(9, maxTerms),
+    })
+  }
+  if (waveNumber >= 7) {
+    spawns.push({
+      archetype: 'splitter',
+      count: 1 + Math.floor(waveNumber / 6),
+      intervalMs: 1400,
+      startDelayMs: 2200,
+      minTerms: 3,
+      maxTerms: Math.min(8, maxTerms),
+    })
+  }
+  if (bossWave) {
+    spawns.push({
+      archetype: 'boss',
+      count: 1 + Math.floor(waveNumber / 25),
+      intervalMs: 4500,
+      startDelayMs: 3000,
+      minTerms: Math.max(6, maxTerms - 1),
+      maxTerms: Math.max(7, maxTerms),
     })
   }
   return { number: waveNumber, grade, difficulty, spawns }

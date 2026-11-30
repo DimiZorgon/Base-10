@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { ArrowLeft, Lock, Star } from 'lucide-react'
 import { CAMPAIGN_MAPS, translate } from '../data'
 import type { Grade, MapId } from '../data'
 import { useGameStore } from '../store/useGameStore'
 import type { Medal } from '../store/useGameStore'
+import { MapPreviewCanvas } from './MapPreviewCanvas'
 
 export interface CampaignMapProps {
   onSelectMap?: (mapId: MapId, grade: Grade) => void
@@ -67,131 +69,142 @@ export function CampaignMap({
         : translate(language, 'medalBronze')
 
   return (
-    <main className="mx-auto min-h-screen w-[min(1120px,calc(100%-24px))] py-5 sm:w-[min(1120px,calc(100%-32px))] sm:py-8">
-      <header className="mb-5 flex items-end justify-between gap-4 border-b-2 border-[#252523] pb-4">
-        <div>
-          <p className="mb-1 font-mono text-[10px] font-bold tracking-[0.12em] text-[#6f6a60]">
-            {translate(language, 'campaignProgress')}
-          </p>
-          <h1 className="m-0 text-3xl font-black">{translate(language, 'campaign')}</h1>
-        </div>
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="border-2 border-[#252523] bg-[#fffdf8] px-3 py-2 font-bold shadow-[2px_2px_0_#252523] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#236f92]"
-          >
-            {translate(language, 'back')}
-          </button>
-        )}
-      </header>
+    <div className="notebook-paper safe-area-shell min-h-screen">
+      <main className="mx-auto w-[min(1160px,calc(100%-24px))] py-5 sm:w-[min(1160px,calc(100%-32px))] sm:py-8">
+        <header className="mb-5 flex items-end justify-between gap-4 border-b-2 border-[#18181b] pb-4">
+          <div>
+            <p className="eyebrow">{translate(language, 'campaignProgress')}</p>
+            <h1 className="m-0 text-3xl font-black">{translate(language, 'campaign')}</h1>
+          </div>
+          {onBack && (
+            <button type="button" onClick={onBack} className="neo-btn px-3 py-2 text-sm">
+              <ArrowLeft className="h-4 w-4" />
+              {translate(language, 'back')}
+            </button>
+          )}
+        </header>
 
-      <fieldset className="mb-5 flex flex-wrap items-center gap-2 border-2 border-[#252523] bg-[#f6f0df] p-3">
-        <legend className="px-2 font-mono text-sm font-black">
-          {translate(language, 'difficulty')}
-        </legend>
-        {(['primaire', 'college', 'lycee'] as const).map((option) => {
-          const permitted =
-            storeGrade === 'lycee' ||
-            (storeGrade === 'college' && option !== 'lycee') ||
-            option === 'primaire'
-          return (
-            <label
-              key={option}
-              className={
-                permitted
-                  ? 'cursor-pointer border-2 border-[#252523] bg-[#fffdf8] px-3 py-2 has-[:checked]:bg-[#f5c84c] has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#236f92]'
-                  : 'cursor-not-allowed border-2 border-[#9b9588] px-3 py-2 opacity-50'
-              }
-            >
-              <input
-                className="sr-only"
-                type="radio"
-                name="campaign-difficulty"
-                value={option}
-                checked={selectedGrade === option}
-                disabled={!permitted}
-                onChange={() => setDifficulty(option)}
-              />
-              {translate(language, GRADE_KEYS[option])}
-            </label>
-          )
-        })}
-      </fieldset>
-
-      <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={translate(language, 'selectMap')}>
-        {CAMPAIGN_MAPS.map((map, index) => {
-          const unlocked = unlockedMaps.includes(map.id)
-          const name = translate(language, MAP_NAME_KEYS[index])
-          const progress = mapProgress[map.id]
-          return (
-            <li key={map.id}>
-              <button
-                type="button"
-                data-testid={`map-card-${map.id}`}
-                disabled={!unlocked}
-                aria-label={
-                  unlocked
-                    ? `${translate(language, 'campaign')} ${index + 1} — ${name}`
-                    : `${translate(language, 'campaign')} ${index + 1} — ${name} — ${translate(language, 'locked')}`
-                }
-                onClick={() => selectMap(map.id)}
+        <fieldset className="neo-card mb-5 flex flex-wrap items-center gap-2 bg-[#f3ede0] p-3">
+          <legend className="rounded border-2 border-[#18181b] bg-white px-2 py-0.5 font-mono text-xs font-black">
+            {translate(language, 'difficulty')}
+          </legend>
+          {(['primaire', 'college', 'lycee'] as const).map((option) => {
+            const permitted =
+              storeGrade === 'lycee' ||
+              (storeGrade === 'college' && option !== 'lycee') ||
+              option === 'primaire'
+            return (
+              <label
+                key={option}
                 className={
-                  unlocked
-                    ? 'group min-h-44 w-full border-2 border-[#252523] bg-[#fffdf8] p-4 text-left shadow-[3px_3px_0_#252523] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#252523] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#236f92]'
-                    : 'min-h-44 w-full cursor-not-allowed border-2 border-dashed border-[#8f897c] bg-[#eee9dd] p-4 text-left opacity-65'
+                  permitted
+                    ? 'cursor-pointer rounded-lg border-2 border-[#18181b] bg-white px-3 py-1.5 text-sm font-bold has-[:checked]:bg-[#facc15] has-[:checked]:shadow-[2px_2px_0_#18181b]'
+                    : 'cursor-not-allowed rounded-lg border-2 border-[#a1a1aa] px-3 py-1.5 text-sm opacity-50'
                 }
               >
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-black">
-                    {translate(language, 'campaign').toUpperCase()} {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span
-                    className={
-                      unlocked
-                        ? 'border border-[#252523] bg-[#70b85d] px-2 py-1 font-mono text-[10px] font-bold'
-                        : 'border border-[#252523] bg-[#ded8cb] px-2 py-1 font-mono text-[10px] font-bold'
-                    }
-                  >
-                    {unlocked ? translate(language, 'unlocked') : translate(language, 'locked')}
-                  </span>
-                </div>
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="campaign-difficulty"
+                  value={option}
+                  checked={selectedGrade === option}
+                  disabled={!permitted}
+                  onChange={() => setDifficulty(option)}
+                />
+                {translate(language, GRADE_KEYS[option])}
+              </label>
+            )
+          })}
+        </fieldset>
 
-                <div
-                  aria-hidden="true"
-                  className="mb-3 h-14 overflow-hidden border-2 border-[#252523] bg-[linear-gradient(90deg,#faf7f0_24px,transparent_24px),linear-gradient(#79bfe1_2px,transparent_2px)] bg-[length:32px_32px]"
+        <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={translate(language, 'selectMap')}>
+          {CAMPAIGN_MAPS.map((map, index) => {
+            const unlocked = unlockedMaps.includes(map.id)
+            const name = translate(language, MAP_NAME_KEYS[index])
+            const progress = mapProgress[map.id]
+            return (
+              <li key={map.id} className="list-none">
+                <button
+                  type="button"
+                  data-testid={`map-card-${map.id}`}
+                  disabled={!unlocked}
+                  aria-label={
+                    unlocked
+                      ? `${translate(language, 'campaign')} ${index + 1} — ${name}`
+                      : `${translate(language, 'campaign')} ${index + 1} — ${name} — ${translate(language, 'locked')}`
+                  }
+                  onClick={() => selectMap(map.id)}
+                  className={
+                    unlocked
+                      ? 'neo-btn w-full flex-col items-stretch justify-between p-3.5 text-left'
+                      : 'w-full cursor-not-allowed rounded-xl border-2 border-dashed border-[#71717a] bg-[#e4e4e7] p-3.5 text-left opacity-70'
+                  }
                 >
-                  <div className="mt-5 h-2 -rotate-6 border-y-2 border-[#252523] bg-[#f5c84c]" />
-                </div>
-
-                <h2 className="m-0 text-lg font-black">{name}</h2>
-                {!unlocked && (
-                  <p className="mt-2 text-sm font-bold">{translate(language, 'mapLocked')}</p>
-                )}
-                {unlocked && (
-                  <div className="mt-3 grid grid-cols-3 gap-1" aria-label={translate(language, 'campaignProgress')}>
-                    {availableGrades.map((grade) => {
-                      const completion = progress?.[grade]
-                      return (
-                        <div
-                          key={grade}
-                          className="border border-[#252523] bg-[#faf7f0] px-1 py-1 text-center"
-                        >
-                          <span className="block text-[9px] font-bold">{translate(language, GRADE_KEYS[grade])}</span>
-                          <span className="block font-mono text-[10px]">
-                            {completion?.completed ? medalText(completion.medal) : translate(language, 'medalNone')}
-                          </span>
-                        </div>
-                      )
-                    })}
+                  <div className="mb-2.5 flex w-full items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-black">
+                      N{String(index + 1).padStart(2, '0')}
+                    </span>
+                    <div className="flex items-center gap-0.5" aria-hidden="true">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={`h-3.5 w-3.5 ${
+                            star <= map.difficultyStars
+                              ? 'fill-[#facc15] text-[#18181b]'
+                              : 'text-[#a1a1aa]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span
+                      className={`rounded border border-[#18181b] px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        unlocked ? 'bg-[#4ade80]' : 'bg-[#d4d4d8]'
+                      }`}
+                    >
+                      {unlocked ? translate(language, 'unlocked') : translate(language, 'locked')}
+                    </span>
                   </div>
-                )}
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-    </main>
+
+                  <div className="relative mb-2.5 overflow-hidden rounded-lg border-2 border-[#18181b]">
+                    <MapPreviewCanvas map={map} />
+                    {!unlocked && (
+                      <div className="absolute inset-0 grid place-items-center bg-[#18181b]/45">
+                        <Lock className="h-8 w-8 text-white" />
+                      </div>
+                    )}
+                  </div>
+
+                  <h2 className="m-0 text-lg font-black">{name}</h2>
+                  {!unlocked && (
+                    <p className="mt-1 text-xs font-semibold text-[#52525b]">
+                      {translate(language, 'mapLocked')}
+                    </p>
+                  )}
+                  {unlocked && (
+                    <div className="mt-2.5 grid w-full grid-cols-3 gap-1" aria-label={translate(language, 'campaignProgress')}>
+                      {availableGrades.map((grade) => {
+                        const completion = progress?.[grade]
+                        return (
+                          <div
+                            key={grade}
+                            className="rounded border border-[#18181b] bg-[#faf7f0] px-1 py-1 text-center"
+                          >
+                            <span className="block text-[9px] font-bold">{translate(language, GRADE_KEYS[grade])}</span>
+                            <span className="block font-mono text-[10px] font-extrabold">
+                              {completion?.completed ? medalText(completion.medal) : translate(language, 'medalNone')}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      </main>
+    </div>
   )
 }
 

@@ -1,219 +1,515 @@
 import type {
+  StageUpgradeNode,
   TowerFamily,
   TowerFamilyId,
-  UpgradeNode,
-  UpgradePathId,
   TowerOperator,
+  TowerStageDefinition,
+  TowerStageId,
+  UpgradeTier,
 } from './types'
 
-type UpgradeDefinition = {
-  name: string
-  description: string
-  xpCost: number
-  operatorsUnlocked?: readonly TowerOperator[]
-  unlocksParentheses?: boolean
-}
+type UpgradeDraft = Omit<StageUpgradeNode, 'id' | 'family' | 'stage' | 'tier'>
 
-type UpgradeDefinitions = readonly [
-  UpgradeDefinition,
-  UpgradeDefinition,
-  UpgradeDefinition,
-  UpgradeDefinition,
-  UpgradeDefinition,
-]
-
-function createPath(
+function createStageUpgrades(
   family: TowerFamilyId,
-  path: UpgradePathId,
-  definitions: UpgradeDefinitions,
-): readonly [UpgradeNode, UpgradeNode, UpgradeNode, UpgradeNode, UpgradeNode] {
-  const createNode = (
-    definition: UpgradeDefinition,
-    tier: UpgradeNode['tier'],
-  ): UpgradeNode => ({
-    id: `${family}:${path}:${tier}`,
+  stage: TowerStageId,
+  drafts: readonly [UpgradeDraft, UpgradeDraft, UpgradeDraft],
+): readonly [StageUpgradeNode, StageUpgradeNode, StageUpgradeNode] {
+  const build = (draft: UpgradeDraft, tier: UpgradeTier): StageUpgradeNode => ({
+    ...draft,
+    id: `${stage}:${tier}`,
     family,
-    path,
+    stage,
     tier,
-    name: definition.name,
-    description: definition.description,
-    xpCost: definition.xpCost,
-    operatorsUnlocked: definition.operatorsUnlocked ?? [],
-    unlocksParentheses: definition.unlocksParentheses ?? false,
   })
-
-  return [
-    createNode(definitions[0], 1),
-    createNode(definitions[1], 2),
-    createNode(definitions[2], 3),
-    createNode(definitions[3], 4),
-    createNode(definitions[4], 5),
-  ]
+  return [build(drafts[0], 1), build(drafts[1], 2), build(drafts[2], 3)]
 }
 
-const ADD: TowerFamily = {
-  id: 'add',
-  name: 'Tour Addition',
-  operator: '+',
-  color: '#3AA66B',
-  cost: 90,
-  range: 150,
-  cooldownMs: 1200,
-  upgrades: [
-    createPath('add', 'A', [
-      { name: 'Crayon affûté', description: 'Augmente légèrement la cadence.', xpCost: 0 },
-      { name: 'Longue règle', description: 'Augmente la portée.', xpCost: 20 },
-      { name: 'Double trait', description: 'Peut viser deux cibles proches.', xpCost: 45 },
-      { name: 'Rafale de sommes', description: 'Réduit deux additions par attaque.', xpCost: 80 },
-      { name: 'Maître de la somme', description: 'Cadence et portée maximales.', xpCost: 130 },
+export const TOWER_STAGES: Readonly<Record<TowerStageId, TowerStageDefinition>> = {
+  add: {
+    id: 'add',
+    family: 'add',
+    name: 'Tour Addition',
+    operator: '+',
+    color: '#16a34a',
+    accentColor: '#bbf7d0',
+    baseOps: ['+'],
+    range: 150,
+    cooldownMs: 1150,
+    evolveCost: 0,
+    nextStage: 'mul',
+    upgrades: createStageUpgrades('add', 'add', [
+      {
+        name: 'Crayon affûté',
+        description: 'Cadence de tir +18 % sur les additions.',
+        coinCost: 45,
+        xpCost: 0,
+        rangeBonus: 8,
+        cooldownMultiplier: 0.82,
+      },
+      {
+        name: 'Longue règle',
+        description: 'Portée +32 px pour couvrir les tables voisines.',
+        coinCost: 70,
+        xpCost: 15,
+        rangeBonus: 32,
+        cooldownMultiplier: 0.94,
+      },
+      {
+        name: 'Double trait',
+        description: 'Vise 2 billes à la fois et accélère encore la cadence.',
+        coinCost: 115,
+        xpCost: 35,
+        rangeBonus: 12,
+        cooldownMultiplier: 0.86,
+        maxTargets: 2,
+      },
     ]),
-    createPath('add', 'B', [
-      { name: 'Tables de multiplication', description: 'Débloque ×.', xpCost: 0, operatorsUnlocked: ['×'] },
-      { name: 'Calcul hybride', description: 'Maîtrise + et ×.', xpCost: 25, operatorsUnlocked: ['×'] },
-      { name: 'Produit rapide', description: 'Accélère les réductions ×.', xpCost: 55, operatorsUnlocked: ['×'] },
-      { name: 'Double produit', description: 'Enchaîne deux réductions ×.', xpCost: 95, operatorsUnlocked: ['×'] },
-      { name: 'Usine à produits', description: 'Expertise ultime en multiplication.', xpCost: 150, operatorsUnlocked: ['×'] },
+  },
+  mul: {
+    id: 'mul',
+    family: 'add',
+    name: 'Tour Multiplication',
+    operator: '×',
+    color: '#d97706',
+    accentColor: '#fde68a',
+    baseOps: ['×'],
+    range: 162,
+    cooldownMs: 1120,
+    evolveCost: 130,
+    nextStage: 'pow',
+    upgrades: createStageUpgrades('add', 'mul', [
+      {
+        name: 'Tables rapides',
+        description: 'Cadence +20 % sur les multiplications.',
+        coinCost: 65,
+        xpCost: 0,
+        rangeBonus: 10,
+        cooldownMultiplier: 0.8,
+      },
+      {
+        name: 'Calcul hybride (+ & ×)',
+        description: 'Maîtrise à la fois × et + avec portée accrue.',
+        coinCost: 95,
+        xpCost: 20,
+        rangeBonus: 24,
+        cooldownMultiplier: 0.94,
+        extraOps: ['+'],
+      },
+      {
+        name: 'Usine à produits',
+        description: 'Cadence éclair et vise 2 billes simultanément.',
+        coinCost: 150,
+        xpCost: 45,
+        rangeBonus: 16,
+        cooldownMultiplier: 0.78,
+        maxTargets: 2,
+      },
     ]),
-    createPath('add', 'C', [
-      { name: 'Carrés parfaits', description: 'Débloque les puissances.', xpCost: 0, operatorsUnlocked: ['^'] },
-      { name: 'Parenthèses', description: 'Compresse un groupe parenthésé.', xpCost: 30, operatorsUnlocked: ['^', '()'], unlocksParentheses: true },
-      { name: 'Entraide', description: 'Accélère les tours voisines.', xpCost: 60, operatorsUnlocked: ['^', '()'], unlocksParentheses: true },
-      { name: 'Spécialiste des boss', description: 'Réduit plus vite les calculs des boss.', xpCost: 100, operatorsUnlocked: ['^', '()'], unlocksParentheses: true },
-      { name: 'Super-exposant', description: 'Maîtrise absolue des puissances.', xpCost: 160, operatorsUnlocked: ['^', '()'], unlocksParentheses: true },
+  },
+  pow: {
+    id: 'pow',
+    family: 'add',
+    name: 'Tour Puissance',
+    operator: 'xⁿ',
+    color: '#e11d48',
+    accentColor: '#fecdd3',
+    baseOps: ['^', '()'],
+    range: 175,
+    cooldownMs: 1220,
+    evolveCost: 190,
+    nextStage: null,
+    upgrades: createStageUpgrades('add', 'pow', [
+      {
+        name: 'Arcs exposants',
+        description: 'Cadence +20 % et portée +20 px sur ^ et ().',
+        coinCost: 85,
+        xpCost: 0,
+        rangeBonus: 20,
+        cooldownMultiplier: 0.8,
+      },
+      {
+        name: 'Puissance hybride (×)',
+        description: 'Maîtrise ^, () et × simultanément.',
+        coinCost: 125,
+        xpCost: 30,
+        rangeBonus: 15,
+        cooldownMultiplier: 0.92,
+        extraOps: ['×'],
+      },
+      {
+        name: 'Super-Exposant',
+        description: 'Cadence maximale et tirs sur 2 cibles.',
+        coinCost: 190,
+        xpCost: 60,
+        rangeBonus: 20,
+        cooldownMultiplier: 0.76,
+        maxTargets: 2,
+      },
     ]),
-  ],
-}
-
-const SUB: TowerFamily = {
-  id: 'sub',
-  name: 'Tour Soustraction',
-  operator: '-',
-  color: '#4285D4',
-  cost: 100,
-  range: 145,
-  cooldownMs: 1350,
-  upgrades: [
-    createPath('sub', 'A', [
-      { name: 'Stylo précis', description: 'Augmente légèrement la portée.', xpCost: 0 },
-      { name: 'Encre ralentie', description: 'Ralentit les billes touchées.', xpCost: 20 },
-      { name: 'Encre éclaboussée', description: 'Peut atteindre plusieurs cibles.', xpCost: 45 },
-      { name: 'Perce-tank', description: 'Traverse les calculs résistants.', xpCost: 80 },
-      { name: 'Maître de la différence', description: 'Cadence et contrôle maximaux.', xpCost: 130 },
+  },
+  sub: {
+    id: 'sub',
+    family: 'sub',
+    name: 'Tour Soustraction',
+    operator: '-',
+    color: '#2563eb',
+    accentColor: '#bfdbfe',
+    baseOps: ['-'],
+    range: 150,
+    cooldownMs: 1240,
+    evolveCost: 0,
+    nextStage: 'div',
+    upgrades: createStageUpgrades('sub', 'sub', [
+      {
+        name: 'Stylo précis',
+        description: 'Portée +30 px et cadence améliorée.',
+        coinCost: 45,
+        xpCost: 0,
+        rangeBonus: 30,
+        cooldownMultiplier: 0.9,
+      },
+      {
+        name: 'Encre ralentie',
+        description: 'Ralentit les billes touchées pendant 2,6 s.',
+        coinCost: 70,
+        xpCost: 15,
+        rangeBonus: 8,
+        cooldownMultiplier: 0.92,
+        slowsEnemies: true,
+      },
+      {
+        name: 'Double plume',
+        description: 'Frappe 2 cibles à la fois et accélère le tir.',
+        coinCost: 115,
+        xpCost: 35,
+        rangeBonus: 12,
+        cooldownMultiplier: 0.84,
+        maxTargets: 2,
+      },
     ]),
-    createPath('sub', 'B', [
-      { name: 'Partage équitable', description: 'Débloque ÷.', xpCost: 0, operatorsUnlocked: ['÷'] },
-      { name: 'Calcul hybride', description: 'Maîtrise - et ÷.', xpCost: 25, operatorsUnlocked: ['÷'] },
-      { name: 'Anti-diviseur', description: 'Neutralise les séparations.', xpCost: 55, operatorsUnlocked: ['÷'] },
-      { name: 'Fractions simplifiées', description: 'Accélère la réduction des fractions.', xpCost: 95, operatorsUnlocked: ['÷'] },
-      { name: 'Maître des quotients', description: 'Expertise ultime en division.', xpCost: 150, operatorsUnlocked: ['÷'] },
+  },
+  div: {
+    id: 'div',
+    family: 'sub',
+    name: 'Tour Division',
+    operator: '÷',
+    color: '#0891b2',
+    accentColor: '#a5f3fc',
+    baseOps: ['÷'],
+    range: 162,
+    cooldownMs: 1180,
+    evolveCost: 135,
+    nextStage: 'sqrt',
+    upgrades: createStageUpgrades('sub', 'div', [
+      {
+        name: 'Partage rapide',
+        description: 'Cadence +18 % et portée +22 px sur les divisions.',
+        coinCost: 65,
+        xpCost: 0,
+        rangeBonus: 22,
+        cooldownMultiplier: 0.82,
+      },
+      {
+        name: 'Anti-diviseur hybride (- & ÷)',
+        description: 'Maîtrise ÷ et -, ralentit et empêche la scission.',
+        coinCost: 95,
+        xpCost: 20,
+        rangeBonus: 14,
+        cooldownMultiplier: 0.94,
+        extraOps: ['-'],
+        slowsEnemies: true,
+        neutralizesSplitters: true,
+      },
+      {
+        name: 'Maître des quotients',
+        description: 'Cadence très rapide sur 2 cibles simultanées.',
+        coinCost: 155,
+        xpCost: 45,
+        rangeBonus: 16,
+        cooldownMultiplier: 0.78,
+        maxTargets: 2,
+      },
     ]),
-    createPath('sub', 'C', [
-      { name: 'Racine carrée', description: 'Débloque √.', xpCost: 0, operatorsUnlocked: ['√'] },
-      { name: 'Parenthèses', description: 'Compresse un groupe parenthésé.', xpCost: 30, operatorsUnlocked: ['√', '()'], unlocksParentheses: true },
-      { name: 'Onde de choc', description: 'Affecte les ennemis proches.', xpCost: 60, operatorsUnlocked: ['√', '()'], unlocksParentheses: true },
-      { name: 'Contrôle des boss', description: 'Ralentit davantage les boss.', xpCost: 100, operatorsUnlocked: ['√', '()'], unlocksParentheses: true },
-      { name: 'Radical suprême', description: 'Maîtrise absolue des racines.', xpCost: 160, operatorsUnlocked: ['√', '()'], unlocksParentheses: true },
+  },
+  sqrt: {
+    id: 'sqrt',
+    family: 'sub',
+    name: 'Tour Racine',
+    operator: '√',
+    color: '#7c3aed',
+    accentColor: '#ddd6fe',
+    baseOps: ['√', '()'],
+    range: 175,
+    cooldownMs: 1260,
+    evolveCost: 195,
+    nextStage: null,
+    upgrades: createStageUpgrades('sub', 'sqrt', [
+      {
+        name: 'Onde radicale',
+        description: 'Portée +25 px, ralentit les cibles et bloque la scission.',
+        coinCost: 85,
+        xpCost: 0,
+        rangeBonus: 25,
+        cooldownMultiplier: 0.86,
+        slowsEnemies: true,
+        neutralizesSplitters: true,
+      },
+      {
+        name: 'Extraction hybride (÷)',
+        description: 'Maîtrise √, () et ÷ simultanément.',
+        coinCost: 125,
+        xpCost: 30,
+        rangeBonus: 14,
+        cooldownMultiplier: 0.92,
+        extraOps: ['÷'],
+      },
+      {
+        name: 'Radical suprême',
+        description: 'Cadence éclair et frappe 2 cibles à la fois.',
+        coinCost: 190,
+        xpCost: 60,
+        rangeBonus: 20,
+        cooldownMultiplier: 0.76,
+        maxTargets: 2,
+      },
     ]),
-  ],
-}
-
-const EQ: TowerFamily = {
-  id: 'eq',
-  name: 'Tour Égalité',
-  operator: '=',
-  color: '#E1A925',
-  cost: 160,
-  range: 125,
-  cooldownMs: 1600,
-  upgrades: [
-    createPath('eq', 'A', [
-      { name: 'Tampon neuf', description: 'Valide plus rapidement.', xpCost: 0 },
-      { name: 'Grand compas', description: 'Augmente la portée.', xpCost: 25 },
-      { name: 'Double tampon', description: 'Valide deux billes proches.', xpCost: 55 },
-      { name: 'Arbitre éclair', description: 'Validation quasi instantanée.', xpCost: 95 },
-      { name: 'Arbitre absolu', description: 'Validation automatique suprême.', xpCost: 150 },
+  },
+  eq: {
+    id: 'eq',
+    family: 'eq',
+    name: 'Tour Égalité',
+    operator: '=',
+    color: '#ca8a04',
+    accentColor: '#fef08a',
+    baseOps: ['='],
+    range: 132,
+    cooldownMs: 1480,
+    evolveCost: 0,
+    nextStage: 'eq_master',
+    upgrades: createStageUpgrades('eq', 'eq', [
+      {
+        name: 'Tampon neuf',
+        description: 'Valide +20 % plus vite et rapporte +20 % de crayons.',
+        coinCost: 110,
+        xpCost: 0,
+        rangeBonus: 8,
+        cooldownMultiplier: 0.8,
+        coinBonusMultiplier: 1.2,
+      },
+      {
+        name: 'Grand compas',
+        description: 'Portée +36 px pour couvrir toute la classe.',
+        coinCost: 150,
+        xpCost: 20,
+        rangeBonus: 36,
+        cooldownMultiplier: 0.94,
+      },
+      {
+        name: 'Double tampon',
+        description: 'Valide jusqu’à 2 billes prêtes à la fois.',
+        coinCost: 210,
+        xpCost: 40,
+        rangeBonus: 10,
+        cooldownMultiplier: 0.9,
+        maxTargets: 2,
+      },
     ]),
-    createPath('eq', 'B', [
-      { name: 'Porte-monnaie', description: 'Augmente les récompenses.', xpCost: 0 },
-      { name: 'Combo protégé', description: 'Préserve les séries.', xpCost: 25 },
-      { name: 'XP bonus', description: 'Augmente pièces et XP.', xpCost: 55 },
-      { name: 'Multi-validation', description: 'Valide les réponses identiques.', xpCost: 95 },
-      { name: 'Banque de craie', description: 'Récompenses maximales.', xpCost: 150 },
+  },
+  eq_master: {
+    id: 'eq_master',
+    family: 'eq',
+    name: 'Tour Théorème',
+    operator: '≡',
+    color: '#b45309',
+    accentColor: '#fed7aa',
+    baseOps: ['='],
+    range: 158,
+    cooldownMs: 1160,
+    evolveCost: 280,
+    nextStage: null,
+    upgrades: createStageUpgrades('eq', 'eq_master', [
+      {
+        name: 'Banque de craie',
+        description: '+50 % crayons, XP ×2 et multi-validation à l’écran.',
+        coinCost: 150,
+        xpCost: 0,
+        rangeBonus: 12,
+        cooldownMultiplier: 0.9,
+        coinBonusMultiplier: 1.5,
+        xpMultiplier: 2,
+        multiValidate: true,
+      },
+      {
+        name: 'Urgence calculée',
+        description: 'Valide aussi les expressions simples à 2 termes.',
+        coinCost: 220,
+        xpCost: 35,
+        rangeBonus: 18,
+        cooldownMultiplier: 0.88,
+        emergencyTwoTerms: true,
+      },
+      {
+        name: 'Théorème ultime',
+        description: 'Cadence éclair et double validation simultanée.',
+        coinCost: 290,
+        xpCost: 65,
+        rangeBonus: 20,
+        cooldownMultiplier: 0.72,
+        maxTargets: 2,
+      },
     ]),
-    createPath('eq', 'C', [
-      { name: 'Relatifs acceptés', description: 'Valide les résultats négatifs.', xpCost: 0 },
-      { name: 'Fractions acceptées', description: 'Valide les résultats rationnels.', xpCost: 30 },
-      { name: 'Urgence calculée', description: 'Résout les calculs simples à deux termes.', xpCost: 65 },
-      { name: 'Coup de grâce', description: 'Renforce la validation des boss.', xpCost: 105 },
-      { name: 'Théorème ultime', description: 'Le tampon légendaire.', xpCost: 165 },
-    ]),
-  ],
+  },
 }
 
 export const TOWER_FAMILIES: Readonly<Record<TowerFamilyId, TowerFamily>> = {
-  add: ADD,
-  sub: SUB,
-  eq: EQ,
+  add: {
+    id: 'add',
+    name: 'Tour Addition',
+    operator: '+',
+    color: '#16a34a',
+    cost: 90,
+    range: 150,
+    cooldownMs: 1150,
+    baseStage: 'add',
+    stages: ['add', 'mul', 'pow'],
+  },
+  sub: {
+    id: 'sub',
+    name: 'Tour Soustraction',
+    operator: '-',
+    color: '#2563eb',
+    cost: 100,
+    range: 150,
+    cooldownMs: 1240,
+    baseStage: 'sub',
+    stages: ['sub', 'div', 'sqrt'],
+  },
+  eq: {
+    id: 'eq',
+    name: 'Tour Égalité',
+    operator: '=',
+    color: '#ca8a04',
+    cost: 340,
+    range: 132,
+    cooldownMs: 1480,
+    baseStage: 'eq',
+    stages: ['eq', 'eq_master'],
+  },
 }
 
-export const TOWER_UPGRADE_NODES: readonly UpgradeNode[] = Object.values(
-  TOWER_FAMILIES,
-).flatMap((tower) => tower.upgrades.flatMap((path) => [...path]))
+export const TOWER_UPGRADE_NODES: readonly StageUpgradeNode[] = (
+  Object.values(TOWER_STAGES) as TowerStageDefinition[]
+).flatMap((stage) => [...stage.upgrades])
+
+export const TOWER_STAGE_TRANSLATIONS_EN: Readonly<
+  Record<TowerStageId, { readonly name: string }>
+> = {
+  add: { name: 'Addition Tower' },
+  mul: { name: 'Multiplication Tower' },
+  pow: { name: 'Power Tower' },
+  sub: { name: 'Subtraction Tower' },
+  div: { name: 'Division Tower' },
+  sqrt: { name: 'Square Root Tower' },
+  eq: { name: 'Equality Tower' },
+  eq_master: { name: 'Theorem Tower' },
+}
 
 export const TOWER_UPGRADE_TRANSLATIONS_EN: Readonly<
-  Record<UpgradeNode['id'], { readonly name: string; readonly description: string }>
+  Record<StageUpgradeNode['id'], { readonly name: string; readonly description: string }>
 > = {
-  'add:A:1': { name: 'Sharp pencil', description: 'Slightly increases the fire rate.' },
-  'add:A:2': { name: 'Long ruler', description: 'Increases range.' },
-  'add:A:3': { name: 'Double stroke', description: 'Can target two nearby enemies.' },
-  'add:A:4': { name: 'Sum burst', description: 'Reduces two additions per attack.' },
-  'add:A:5': { name: 'Sum master', description: 'Maximum fire rate and range.' },
-  'add:B:1': { name: 'Multiplication tables', description: 'Unlocks ×.' },
-  'add:B:2': { name: 'Hybrid calculation', description: 'Uses + and ×.' },
-  'add:B:3': { name: 'Fast product', description: 'Speeds up × reductions.' },
-  'add:B:4': { name: 'Double product', description: 'Chains two × reductions.' },
-  'add:B:5': { name: 'Product factory', description: 'Ultimate multiplication expertise.' },
-  'add:C:1': { name: 'Perfect squares', description: 'Unlocks powers.' },
-  'add:C:2': { name: 'Parentheses', description: 'Compresses a parenthesized group.' },
-  'add:C:3': { name: 'Teamwork', description: 'Speeds up nearby towers.' },
-  'add:C:4': { name: 'Boss specialist', description: 'Reduces boss calculations faster.' },
-  'add:C:5': { name: 'Super exponent', description: 'Mastery of powers.' },
-  'sub:A:1': { name: 'Precise pen', description: 'Slightly increases range.' },
-  'sub:A:2': { name: 'Slowing ink', description: 'Slows hit enemies.' },
-  'sub:A:3': { name: 'Ink splash', description: 'Can hit multiple targets.' },
-  'sub:A:4': { name: 'Tank piercer', description: 'Pierces resistant calculations.' },
-  'sub:A:5': { name: 'Difference master', description: 'Maximum fire rate and control.' },
-  'sub:B:1': { name: 'Fair share', description: 'Unlocks ÷.' },
-  'sub:B:2': { name: 'Hybrid calculation', description: 'Uses - and ÷.' },
-  'sub:B:3': { name: 'Splitter counter', description: 'Prevents splitters from splitting.' },
-  'sub:B:4': { name: 'Simplified fractions', description: 'Speeds up fraction reduction.' },
-  'sub:B:5': { name: 'Quotient master', description: 'Ultimate division expertise.' },
-  'sub:C:1': { name: 'Square root', description: 'Unlocks √.' },
-  'sub:C:2': { name: 'Parentheses', description: 'Compresses a parenthesized group.' },
-  'sub:C:3': { name: 'Shockwave', description: 'Affects nearby enemies.' },
-  'sub:C:4': { name: 'Boss control', description: 'Slows bosses more.' },
-  'sub:C:5': { name: 'Supreme radical', description: 'Mastery of square roots.' },
-  'eq:A:1': { name: 'Fresh stamp', description: 'Validates faster.' },
-  'eq:A:2': { name: 'Large compass', description: 'Increases range.' },
-  'eq:A:3': { name: 'Double stamp', description: 'Validates two nearby enemies.' },
-  'eq:A:4': { name: 'Instant referee', description: 'Near-instant validation.' },
-  'eq:A:5': { name: 'Absolute referee', description: 'Supreme automatic validation.' },
-  'eq:B:1': { name: 'Coin purse', description: 'Increases rewards.' },
-  'eq:B:2': { name: 'Protected combo', description: 'Preserves combo streaks.' },
-  'eq:B:3': { name: 'Bonus XP', description: 'Increases coins and XP.' },
-  'eq:B:4': { name: 'Multi-validation', description: 'Validates identical answers.' },
-  'eq:B:5': { name: 'Chalk bank', description: 'Maximum rewards.' },
-  'eq:C:1': { name: 'Negative values accepted', description: 'Validates negative results.' },
-  'eq:C:2': { name: 'Fractions accepted', description: 'Validates rational results.' },
-  'eq:C:3': { name: 'Calculated emergency', description: 'Solves simple two-term calculations.' },
-  'eq:C:4': { name: 'Finishing blow', description: 'Strengthens boss validation.' },
-  'eq:C:5': { name: 'Ultimate theorem', description: 'The legendary stamp.' },
+  'add:1': { name: 'Sharp pencil', description: '+18% fire rate on additions.' },
+  'add:2': { name: 'Long ruler', description: '+32 px range across nearby desks.' },
+  'add:3': { name: 'Double stroke', description: 'Targets 2 enemies at once and fires faster.' },
+  'mul:1': { name: 'Quick tables', description: '+20% fire rate on multiplications.' },
+  'mul:2': { name: 'Hybrid math (+ & ×)', description: 'Handles both × and + with extra range.' },
+  'mul:3': { name: 'Product factory', description: 'Lightning fire rate across 2 targets.' },
+  'pow:1': { name: 'Exponent arcs', description: '+20% fire rate and +20 px range on ^ and ().' },
+  'pow:2': { name: 'Hybrid power (×)', description: 'Handles ^, () and × simultaneously.' },
+  'pow:3': { name: 'Super exponent', description: 'Maximum fire rate across 2 targets.' },
+  'sub:1': { name: 'Precise pen', description: '+30 px range and faster shots.' },
+  'sub:2': { name: 'Slowing ink', description: 'Slows hit enemies for 2.6 s.' },
+  'sub:3': { name: 'Twin nib', description: 'Hits 2 targets at once with faster reload.' },
+  'div:1': { name: 'Fast sharing', description: '+18% fire rate and +22 px range on divisions.' },
+  'div:2': { name: 'Hybrid splitter counter (- & ÷)', description: 'Uses ÷ and -, slows enemies and prevents splitting.' },
+  'div:3': { name: 'Quotient master', description: 'Fast fire rate across 2 targets.' },
+  'sqrt:1': { name: 'Radical wave', description: '+25 px range, slows enemies and stops splitting.' },
+  'sqrt:2': { name: 'Hybrid root (÷)', description: 'Handles √, () and ÷ simultaneously.' },
+  'sqrt:3': { name: 'Supreme radical', description: 'Lightning fire rate across 2 targets.' },
+  'eq:1': { name: 'Fresh stamp', description: '20% faster validation and +20% pencils.' },
+  'eq:2': { name: 'Large compass', description: '+36 px range to cover the classroom.' },
+  'eq:3': { name: 'Double stamp', description: 'Validates up to 2 ready enemies at once.' },
+  'eq_master:1': { name: 'Chalk bank', description: '+50% pencils, 2x XP and screen-wide matching validation.' },
+  'eq_master:2': { name: 'Calculated emergency', description: 'Also solves 2-term expressions automatically.' },
+  'eq_master:3': { name: 'Ultimate theorem', description: 'Lightning cadence and dual validation.' },
 }
 
-export function getUpgradeNode(
-  family: TowerFamilyId,
-  path: 'A' | 'B' | 'C',
-  tier: 1 | 2 | 3 | 4 | 5,
-): UpgradeNode {
-  return TOWER_FAMILIES[family].upgrades[path.charCodeAt(0) - 65][tier - 1]
+export function getStageUpgradeNode(
+  stage: TowerStageId,
+  tier: UpgradeTier,
+): StageUpgradeNode {
+  return TOWER_STAGES[stage].upgrades[tier - 1]
+}
+
+export interface ComputedTowerStats {
+  readonly range: number
+  readonly cooldownMs: number
+  readonly allowedOps: readonly TowerOperator[]
+  readonly maxTargets: number
+  readonly reductionsPerHit: number
+  readonly slowsEnemies: boolean
+  readonly neutralizesSplitters: boolean
+  readonly coinBonusMultiplier: number
+  readonly xpMultiplier: number
+  readonly multiValidate: boolean
+  readonly emergencyTwoTerms: boolean
+}
+
+export function computeTowerStats(
+  stageId: TowerStageId,
+  stageTier: 0 | 1 | 2 | 3,
+): ComputedTowerStats {
+  const stage = TOWER_STAGES[stageId]
+  let range = stage.range
+  let cooldownMs = stage.cooldownMs
+  const ops = new Set<TowerOperator>(stage.baseOps)
+  let maxTargets = 1
+  let slowsEnemies = false
+  let neutralizesSplitters = false
+  let coinBonusMultiplier = 1
+  let xpMultiplier = 1
+  let multiValidate = false
+  let emergencyTwoTerms = false
+
+  for (let index = 0; index < stageTier; index += 1) {
+    const node = stage.upgrades[index]
+    range += node.rangeBonus
+    cooldownMs = Math.max(280, Math.round(cooldownMs * node.cooldownMultiplier))
+    if (node.extraOps) {
+      for (const op of node.extraOps) ops.add(op)
+    }
+    if (node.maxTargets) maxTargets = Math.max(maxTargets, node.maxTargets)
+    if (node.slowsEnemies) slowsEnemies = true
+    if (node.neutralizesSplitters) neutralizesSplitters = true
+    if (node.coinBonusMultiplier) {
+      coinBonusMultiplier = Math.max(coinBonusMultiplier, node.coinBonusMultiplier)
+    }
+    if (node.xpMultiplier) xpMultiplier = Math.max(xpMultiplier, node.xpMultiplier)
+    if (node.multiValidate) multiValidate = true
+    if (node.emergencyTwoTerms) emergencyTwoTerms = true
+  }
+
+  return {
+    range,
+    cooldownMs,
+    allowedOps: [...ops],
+    maxTargets,
+    reductionsPerHit: 1,
+    slowsEnemies,
+    neutralizesSplitters,
+    coinBonusMultiplier,
+    xpMultiplier,
+    multiValidate,
+    emergencyTwoTerms,
+  }
 }

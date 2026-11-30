@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
+import { ArrowRight, CheckCircle2, Lock, X } from 'lucide-react'
 import {
   TOWER_FAMILIES,
   TOWER_FAMILY_IDS,
+  TOWER_STAGE_TRANSLATIONS_EN,
+  TOWER_STAGES,
   TOWER_UPGRADE_TRANSLATIONS_EN,
 } from '../data'
-import type { TowerFamilyId, UpgradePathId } from '../data'
+import type { TowerFamilyId } from '../data'
 import { translate } from '../data/i18n'
 import { useGameStore } from '../store/useGameStore'
 
@@ -15,7 +18,6 @@ interface TowerUpgradeTreeModalProps {
 }
 
 const NOOP = () => {}
-const PATHS: readonly UpgradePathId[] = ['A', 'B', 'C']
 const FAMILY_LABELS: Record<TowerFamilyId, Parameters<typeof translate>[1]> = {
   add: 'towerAddition',
   sub: 'towerSubtraction',
@@ -64,17 +66,17 @@ export default function TowerUpgradeTreeModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[rgb(37_37_35_/_65%)] p-3 sm:p-6">
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[rgb(24_24_27_/_68%)] p-3 sm:p-6">
       <div
         ref={dialogRef}
         aria-labelledby="upgrade-tree-title"
         aria-modal="true"
-        className="my-auto flex max-h-[92vh] w-full max-w-6xl flex-col border-2 border-[var(--ink)] bg-[var(--paper)] shadow-[6px_6px_0_var(--ink)]"
+        className="neo-card my-auto flex max-h-[92vh] w-full max-w-6xl flex-col bg-[#faf7f0] p-0"
         onKeyDown={handleDialogKeyDown}
         role="dialog"
         tabIndex={-1}
       >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b-2 border-[var(--ink)] p-4 sm:p-5">
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b-2 border-[#18181b] bg-[#fffdf8] p-4 sm:p-5">
           <div>
             <p className="eyebrow">{t('appTitle')} · {t('experience')}</p>
             <h2 className="m-0 text-2xl font-black" id="upgrade-tree-title">
@@ -83,12 +85,12 @@ export default function TowerUpgradeTreeModal({
           </div>
           <button
             aria-label={t('close')}
-            className="min-h-11 min-w-11 border-2 border-[var(--ink)] bg-white px-3 font-bold shadow-[2px_2px_0_var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="neo-btn h-10 w-10 p-0"
             onClick={onClose}
             ref={closeRef}
             type="button"
           >
-            ×
+            <X className="h-5 w-5" />
           </button>
         </header>
 
@@ -100,74 +102,124 @@ export default function TowerUpgradeTreeModal({
               return (
                 <section
                   aria-labelledby={`family-title-${familyId}`}
-                  className="min-w-0 border-2 border-[var(--ink)] bg-[#fffdf8] p-3 shadow-[3px_3px_0_var(--ink)]"
+                  className="neo-card min-w-0 p-3.5"
                   key={familyId}
                   style={{ borderTopColor: family.color, borderTopWidth: 6 }}
                 >
-                  <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                    <h3
-                      className="m-0 text-lg font-black"
-                      id={`family-title-${familyId}`}
-                    >
+                  <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="m-0 text-lg font-black" id={`family-title-${familyId}`}>
                       {t(FAMILY_LABELS[familyId])}
                     </h3>
-                    <p className="m-0 font-mono text-sm font-bold">
-                      {t('experience')}: {familyXp} XP
-                    </p>
+                    <span className="rounded-lg border-2 border-[#18181b] bg-[#fef08a] px-2.5 py-0.5 font-mono text-xs font-extrabold">
+                      {familyXp} XP
+                    </span>
                   </header>
+
+                  {/* Evolution chain */}
+                  <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5 rounded-lg border-2 border-[#18181b] bg-[#f3ede0] p-2">
+                    {family.stages.map((stageId, idx) => {
+                      const stage = TOWER_STAGES[stageId]
+                      return (
+                        <div key={stageId} className="flex items-center gap-1.5">
+                          <span
+                            className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#18181b] font-display text-sm font-black text-white"
+                            style={{ backgroundColor: stage.color }}
+                          >
+                            {stage.operator}
+                          </span>
+                          {idx < family.stages.length - 1 && (
+                            <ArrowRight className="h-4 w-4 text-[#52525b]" />
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+
                   <div className="grid gap-3">
-                    {PATHS.map((path, pathIndex) => (
-                      <section
-                        aria-label={t(`upgradePath${path}` as 'upgradePathA' | 'upgradePathB' | 'upgradePathC')}
-                        className="border-t border-[var(--line)] pt-2"
-                        key={path}
-                      >
-                        <h4 className="mb-2 font-bold">{t(`upgradePath${path}` as 'upgradePathA' | 'upgradePathB' | 'upgradePathC')}</h4>
-                        <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-                          {family.upgrades[pathIndex].map((node) => {
-                            const unlocked = unlockedUpgrades.includes(node.id)
-                            const copy = language === 'en'
-                              ? TOWER_UPGRADE_TRANSLATIONS_EN[node.id]
-                              : node
-                            const previousUnlocked = node.tier === 1 ||
-                              unlockedUpgrades.includes(`${familyId}:${path}:${node.tier - 1}`)
-                            const hasXp = familyXp >= node.xpCost
-                            const canUnlock = !unlocked && previousUnlocked && hasXp
-                            const status = unlocked
-                              ? t('unlocked')
-                              : previousUnlocked && !hasXp
-                                ? t('insufficientXp')
-                                : t('locked')
-                            return (
-                              <li
-                                className="list-none"
-                                data-testid={`upgrade-node-${node.id}`}
-                                key={node.id}
+                    {family.stages.map((stageId) => {
+                      const stage = TOWER_STAGES[stageId]
+                      const stageName = language === 'en'
+                        ? TOWER_STAGE_TRANSLATIONS_EN[stageId].name
+                        : stage.name
+                      return (
+                        <section
+                          key={stageId}
+                          aria-label={stageName}
+                          className="rounded-lg border-2 border-[#18181b] bg-white p-2.5"
+                        >
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="grid h-6 w-6 place-items-center rounded-full border border-[#18181b] font-display text-xs font-black text-white"
+                                style={{ backgroundColor: stage.color }}
                               >
-                                <button
-                                  aria-label={`${copy.name} — ${status}`}
-                                  className={`min-h-11 w-full border-2 border-[var(--ink)] p-2 text-left ${unlocked ? 'bg-[#e4f2dc]' : 'bg-[#f5f0e5]'} disabled:cursor-not-allowed disabled:opacity-70`}
-                                  disabled={!canUnlock}
-                                  onClick={() => unlockUpgrade(familyId, path, node.tier)}
-                                  type="button"
+                                {stage.operator}
+                              </span>
+                              <h4 className="m-0 text-sm font-black">{stageName}</h4>
+                            </div>
+                            {stage.evolveCost > 0 && (
+                              <span className="rounded bg-[#f3ede0] px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                                {stage.evolveCost} ✎
+                              </span>
+                            )}
+                          </div>
+
+                          <ol className="grid gap-1.5">
+                            {stage.upgrades.map((node) => {
+                              const unlocked = unlockedUpgrades.includes(node.id)
+                              const copy = language === 'en'
+                                ? TOWER_UPGRADE_TRANSLATIONS_EN[node.id]
+                                : node
+                              const previousUnlocked = node.tier === 1 ||
+                                unlockedUpgrades.includes(`${stageId}:${node.tier - 1}`)
+                              const hasXp = familyXp >= node.xpCost
+                              const canUnlock = !unlocked && previousUnlocked && hasXp
+                              const status = unlocked
+                                ? t('unlocked')
+                                : previousUnlocked && !hasXp
+                                  ? t('insufficientXp')
+                                  : t('locked')
+
+                              return (
+                                <li
+                                  className="list-none"
+                                  data-testid={`upgrade-node-${node.id}`}
+                                  key={node.id}
                                 >
-                                  <span className="flex items-start justify-between gap-2">
-                                    <span className="font-bold">{copy.name}</span>
-                                    <span aria-hidden="true" className="font-mono text-xs">
-                                      T{node.tier}
+                                  <button
+                                    aria-label={`${copy.name} — ${status}`}
+                                    className="neo-btn w-full flex-col items-stretch gap-0.5 p-2 text-left"
+                                    style={{
+                                      backgroundColor: unlocked
+                                        ? '#dcfce7'
+                                        : canUnlock
+                                          ? '#fef9c3'
+                                          : '#f4f4f5',
+                                    }}
+                                    disabled={!canUnlock}
+                                    onClick={() => unlockUpgrade(familyId, stageId, node.tier)}
+                                    type="button"
+                                  >
+                                    <span className="flex items-center justify-between gap-2 text-xs font-black">
+                                      <span>{node.tier}/3 · {copy.name}</span>
+                                      {unlocked
+                                        ? <CheckCircle2 className="h-4 w-4 text-[#16a34a]" />
+                                        : <Lock className="h-3.5 w-3.5 text-[#52525b]" />}
                                     </span>
-                                  </span>
-                                  <span className="mt-1 block text-sm">{copy.description}</span>
-                                  <span className="mt-1 block font-mono text-xs">
-                                    {node.xpCost} XP · {status}
-                                  </span>
-                                </button>
-                              </li>
-                            )
-                          })}
-                        </ol>
-                      </section>
-                    ))}
+                                    <span className="text-[11px] font-medium text-[#27272a]">
+                                      {copy.description}
+                                    </span>
+                                    <span className="font-mono text-[10px] font-bold text-[#52525b]">
+                                      {node.xpCost} XP · {node.coinCost} ✎ · {status}
+                                    </span>
+                                  </button>
+                                </li>
+                              )
+                            })}
+                          </ol>
+                        </section>
+                      )
+                    })}
                   </div>
                 </section>
               )

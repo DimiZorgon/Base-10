@@ -1,8 +1,14 @@
-import { TOWER_FAMILIES, TOWER_UPGRADE_TRANSLATIONS_EN } from '../data'
-import type { Language, UpgradePathId } from '../data'
-import type { TowerInstance, TargetMode } from '../engine/simulation'
-import { getTowerUpgradeCost } from '../engine/simulation'
+import { ArrowUpRight, Crosshair, Sparkles, Trash2, X } from 'lucide-react'
+import {
+  computeTowerStats,
+  TOWER_STAGE_TRANSLATIONS_EN,
+  TOWER_STAGES,
+  TOWER_UPGRADE_TRANSLATIONS_EN,
+} from '../data'
+import type { Language, TowerStageId } from '../data'
 import { translate } from '../data/i18n'
+import { getTowerSellRefund } from '../engine/simulation'
+import type { TargetMode, TowerInstance } from '../engine/simulation'
 
 export interface TowerInspectorProps {
   tower: TowerInstance | null
@@ -12,8 +18,21 @@ export interface TowerInspectorProps {
   unlockedUpgrades: readonly string[]
   disabled?: boolean
   onSetTowerTargeting: (id: number, mode: TargetMode) => void
-  onUpgradeTower: (id: number, path: UpgradePathId) => void
+  onUpgradeTower: (id: number) => void
+  onEvolveTower: (id: number) => void
   onSellTower: (id: number) => void
+  onClose?: () => void
+}
+
+const STAGE_LABEL_KEYS: Record<TowerStageId, Parameters<typeof translate>[1]> = {
+  add: 'towerAddition',
+  mul: 'towerMul',
+  pow: 'towerPow',
+  sub: 'towerSubtraction',
+  div: 'towerDiv',
+  sqrt: 'towerSqrt',
+  eq: 'towerEquality',
+  eq_master: 'towerEqMaster',
 }
 
 export function TowerInspector({
@@ -25,103 +44,214 @@ export function TowerInspector({
   disabled = false,
   onSetTowerTargeting,
   onUpgradeTower,
+  onEvolveTower,
   onSellTower,
+  onClose,
 }: TowerInspectorProps) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key)
   if (!tower) return null
-  const family = TOWER_FAMILIES[tower.family]
-  const familyLabelKey = tower.family === 'add'
-    ? 'towerAddition'
-    : tower.family === 'sub'
-      ? 'towerSubtraction'
-      : 'towerEquality'
+
+  const stageDef = TOWER_STAGES[tower.stage]
+  const nextStageDef = stageDef.nextStage ? TOWER_STAGES[stageDef.nextStage] : null
+  const stageStats = computeTowerStats(tower.stage, tower.stageTier)
+  const stageTitle = language === 'en'
+    ? TOWER_STAGE_TRANSLATIONS_EN[tower.stage].name
+    : stageDef.name
+  const nextStageTitle = nextStageDef
+    ? (language === 'en' ? TOWER_STAGE_TRANSLATIONS_EN[nextStageDef.id].name : nextStageDef.name)
+    : null
+
+  const nextTier = tower.stageTier < 3 ? (tower.stageTier + 1) as 1 | 2 | 3 : null
+  const nextNode = nextTier ? stageDef.upgrades[nextTier - 1] : null
+  const nextCopy = nextNode
+    ? (language === 'en' ? TOWER_UPGRADE_TRANSLATIONS_EN[nextNode.id] : nextNode)
+    : null
+  const nextUnlocked = nextNode !== null && unlockedUpgrades.includes(nextNode.id)
+  const canAffordUpgrade = nextNode !== null && (sandbox || coins >= nextNode.coinCost)
+  const canUpgrade = !disabled && nextNode !== null && nextUnlocked && canAffordUpgrade
+
+  const canAffordEvolve = nextStageDef !== null && (sandbox || coins >= nextStageDef.evolveCost)
+  const canEvolve = !disabled && nextStageDef !== null && canAffordEvolve
+  const sellRefund = getTowerSellRefund(tower)
+
   const modes: readonly { id: TargetMode; key: 'targetingFirst' | 'targetingLast' | 'targetingStrong' }[] = [
     { id: 'first', key: 'targetingFirst' },
     { id: 'last', key: 'targetingLast' },
     { id: 'strong', key: 'targetingStrong' },
   ]
-  const paths: readonly UpgradePathId[] = ['A', 'B', 'C']
+
   return (
-    <section aria-label={t(familyLabelKey)} className="border-2 border-[#252523] bg-[#fffdf8] p-3 shadow-[3px_3px_0_#252523]">
-      <h2 className="mb-2 text-sm font-black">{t(familyLabelKey)}</h2>
-      <dl className="grid grid-cols-3 gap-2 font-mono text-xs">
-        <div><dt className="text-[#6f6a60]">{t('range')}</dt><dd className="font-bold">{tower.range}</dd></div>
-        <div><dt className="text-[#6f6a60]">{t('fireRate')}</dt><dd className="font-bold">{Math.round(60000 / tower.cooldownMs)}</dd></div>
-        <div><dt className="text-[#6f6a60]">{t('experience')}</dt><dd className="font-bold">{tower.xpEarned}</dd></div>
-      </dl>
-      <p className="mt-2 text-xs">{t('towerSolves')}: {tower.kills} · {tower.reductions}</p>
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {modes.map((mode) => (
+    <section
+      aria-label={stageTitle}
+      className="neo-card p-3"
+      style={{ borderTopWidth: 6, borderTopColor: stageDef.color }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-[#18181b] font-display text-xl font-black text-white shadow-[2px_2px_0_#18181b]"
+            style={{ backgroundColor: stageDef.color }}
+          >
+            {stageDef.operator}
+          </span>
+          <div>
+            <h2 className="text-base font-black leading-tight">{stageTitle}</h2>
+            <p className="font-mono text-[11px] font-bold text-[#52525b]">
+              {t('activeOps')}: {stageStats.allowedOps.join(' · ')}
+            </p>
+          </div>
+        </div>
+        {onClose && (
           <button
             type="button"
-            key={mode.id}
-            disabled={disabled}
-            aria-pressed={tower.targeting === mode.id}
-            onClick={() => onSetTowerTargeting(tower.id, mode.id)}
-            className="min-h-11 border-2 border-[#252523] bg-[#fffdf8] px-1 text-xs font-bold shadow-[2px_2px_0_#252523] disabled:opacity-45 aria-pressed:bg-[#79bfe1]"
+            aria-label={t('closeInspector')}
+            onClick={onClose}
+            className="neo-btn h-8 w-8 min-h-8 min-w-8 rounded-lg bg-[#f3ede0] p-0"
           >
-            {t(mode.key)}
+            <X className="h-4 w-4" />
           </button>
-        ))}
+        )}
       </div>
-      <section aria-label={t('upgrade')} className="mt-3 border-t border-[#ded8cb] pt-3">
-        <h3 className="mb-2 text-xs font-black">{t('upgrade')}</h3>
-        <div className="grid gap-2">
-          {paths.map((path, pathIndex) => {
-            const tier = tower.upgradeTiers[path] + 1
-            const node = tier <= 5 ? family.upgrades[pathIndex][tier - 1] : null
-            const activeOtherPaths = paths.filter(
-              (candidate) => candidate !== path && tower.upgradeTiers[candidate] > 0,
-            )
-            const pathLimitReached = activeOtherPaths.length >= 2 ||
-              (tier > 2 && activeOtherPaths.length > 0)
-            const cost = node ? getTowerUpgradeCost(tower.family, tier) : 0
-            const unlocked = node !== null && unlockedUpgrades.includes(node.id)
-            const hasFunds = sandbox || coins >= cost
-            const status = !node
-              ? t('maxLevel')
-              : !unlocked || pathLimitReached
-                ? t('locked')
-              : !hasFunds
-                ? t('insufficientFunds')
-                : t('buy')
-            const copy = node
-              ? language === 'en'
-                ? TOWER_UPGRADE_TRANSLATIONS_EN[node.id]
-                : node
-              : null
-            return (
-              <button
-                key={path}
-                type="button"
-                disabled={disabled || !node || !unlocked || pathLimitReached || !hasFunds}
-                aria-label={node && copy
-                  ? `${copy.name} · ${status} · ${cost} ${t('pencils')}`
-                  : `${t(`upgradePath${path}` as 'upgradePathA' | 'upgradePathB' | 'upgradePathC')} · ${t('maxLevel')}`}
-                onClick={() => onUpgradeTower(tower.id, path)}
-                className="min-h-11 border-2 border-[#252523] bg-[#f6f0df] p-2 text-left shadow-[2px_2px_0_#252523] disabled:cursor-not-allowed disabled:opacity-55"
-              >
-                <span className="flex items-start justify-between gap-2">
-                  <span className="font-bold">
-                    {t(`upgradePath${path}` as 'upgradePathA' | 'upgradePathB' | 'upgradePathC')}
-                    {node && copy ? ` · T${tier} ${copy.name}` : ` · ${t('maxLevel')}`}
-                  </span>
-                  {node && copy && <span className="shrink-0 font-mono text-xs">{cost} {t('pencils')}</span>}
-                </span>
-                {node && copy && <span className="mt-1 block text-xs">{copy.description}</span>}
-                {node && <span className="mt-1 block text-xs font-bold">{status}</span>}
-              </button>
-            )
-          })}
+
+      <dl className="mt-3 grid grid-cols-3 gap-1.5 rounded-lg border-2 border-[#18181b] bg-[#f3ede0] p-2 text-center font-mono text-xs">
+        <div>
+          <dt className="text-[10px] text-[#52525b]">{t('range')}</dt>
+          <dd className="font-extrabold">{tower.range}</dd>
         </div>
-      </section>
+        <div>
+          <dt className="text-[10px] text-[#52525b]">{t('fireRate')}</dt>
+          <dd className="font-extrabold">{(1000 / tower.cooldownMs).toFixed(1)}/s</dd>
+        </div>
+        <div>
+          <dt className="text-[10px] text-[#52525b]">{t('experience')}</dt>
+          <dd className="font-extrabold">{tower.xpEarned} XP</dd>
+        </div>
+      </dl>
+
+      <div className="mt-2.5">
+        <p className="mb-1 flex items-center gap-1 font-mono text-[10px] font-extrabold uppercase text-[#52525b]">
+          <Crosshair className="h-3 w-3" />
+          {t('targetingFirst')} / {t('targetingStrong')}
+        </p>
+        <div className="grid grid-cols-3 gap-1.5">
+          {modes.map((mode) => (
+            <button
+              type="button"
+              key={mode.id}
+              disabled={disabled}
+              aria-pressed={tower.targeting === mode.id}
+              onClick={() => onSetTowerTargeting(tower.id, mode.id)}
+              className="neo-btn min-h-9 px-1 text-xs"
+              style={{
+                backgroundColor: tower.targeting === mode.id ? '#38bdf8' : '#fffdf8',
+              }}
+            >
+              {t(mode.key)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 3-tier upgrades for the current stage */}
+      <div className="mt-3 border-t-2 border-dashed border-[#ded8cb] pt-3">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="flex items-center gap-1 text-xs font-black uppercase">
+            <Sparkles className="h-3.5 w-3.5 text-[#d97706]" />
+            {t('stageUpgrades')}
+          </h3>
+          <div className="flex items-center gap-1" aria-label={`${tower.stageTier}/3`}>
+            {[1, 2, 3].map((pip) => (
+              <span
+                key={pip}
+                className="inline-block h-3 w-5 rounded-full border-2 border-[#18181b]"
+                style={{
+                  backgroundColor: pip <= tower.stageTier ? '#facc15' : '#e4e4e7',
+                }}
+              />
+            ))}
+          </div>
+        </div>
+
+        {nextNode && nextCopy ? (
+          <button
+            type="button"
+            disabled={!canUpgrade}
+            onClick={() => onUpgradeTower(tower.id)}
+            className="neo-btn w-full flex-col items-stretch gap-1 bg-[#fef9c3] p-2.5 text-left"
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black">
+                {t('tierLabel')} {nextTier}/3 · {nextCopy.name}
+              </span>
+              <span className="shrink-0 rounded border border-[#18181b] bg-white px-1.5 py-0.5 font-mono text-[11px] font-extrabold">
+                {nextNode.coinCost} ✎
+              </span>
+            </span>
+            <span className="text-[11px] font-medium leading-snug text-[#27272a]">
+              {nextCopy.description}
+            </span>
+            <span className="font-mono text-[10px] font-extrabold uppercase text-[#52525b]">
+              {!nextUnlocked
+                ? `${t('locked')} (${nextNode.xpCost} XP)`
+                : !canAffordUpgrade
+                  ? t('insufficientFunds')
+                  : `${t('buy')} →`}
+            </span>
+          </button>
+        ) : (
+          <div className="rounded-lg border-2 border-[#18181b] bg-[#dcfce7] px-3 py-2 text-center font-mono text-xs font-extrabold text-[#14532d]">
+            ★ {t('maxLevel')} ★
+          </div>
+        )}
+      </div>
+
+      {/* Optional Evolution to next operation (+ -> × -> xⁿ, - -> ÷ -> √, = -> ≡) */}
+      {nextStageDef && nextStageTitle && (
+        <div className="mt-3 border-t-2 border-dashed border-[#ded8cb] pt-3">
+          <p className="mb-1.5 font-mono text-[10px] font-extrabold uppercase text-[#52525b]">
+            {t('evolution')} ({stageDef.operator} → {nextStageDef.operator})
+          </p>
+          <button
+            type="button"
+            disabled={!canEvolve}
+            onClick={() => onEvolveTower(tower.id)}
+            className="neo-btn w-full justify-between px-3 py-2 text-left"
+            style={{ backgroundColor: nextStageDef.accentColor }}
+          >
+            <span className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-[#18181b] font-display text-base font-black text-white"
+                style={{ backgroundColor: nextStageDef.color }}
+              >
+                {nextStageDef.operator}
+              </span>
+              <span>
+                <span className="block text-xs font-black">
+                  {t('evolveTo')} {t(STAGE_LABEL_KEYS[nextStageDef.id])}
+                </span>
+                <span className="block font-mono text-[10px] font-bold text-[#27272a]">
+                  {nextStageDef.baseOps.join(' · ')}
+                </span>
+              </span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1 rounded border-2 border-[#18181b] bg-white px-2 py-1 font-mono text-xs font-extrabold">
+              {nextStageDef.evolveCost} ✎
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        </div>
+      )}
+
       <button
         type="button"
         disabled={disabled}
         onClick={() => onSellTower(tower.id)}
-        className="mt-3 min-h-11 w-full border-2 border-[#252523] bg-[#f2d0c8] px-3 font-bold shadow-[2px_2px_0_#252523] disabled:opacity-45"
+        className="neo-btn mt-3 w-full bg-[#fecdd3] px-3 py-2 text-xs font-black"
       >
-        {t('sell')}
+        <Trash2 className="h-4 w-4" />
+        {t('sell')} (+{sellRefund} ✎)
       </button>
     </section>
   )

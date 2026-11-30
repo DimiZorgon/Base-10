@@ -5,18 +5,20 @@ import {
   GRADES,
   LANGUAGES,
   MAPS_BY_ID,
-  TOWER_FAMILIES,
+  TOWER_STAGES,
   TOWER_UPGRADE_NODES,
 } from '../data'
 import type {
   Grade,
   Language,
   MapId,
+  StageUpgradeNode,
   TowerFamilyId,
-  UpgradeNode,
+  TowerStageId,
+  UpgradeTier,
 } from '../data'
 
-export const SAVE_VERSION = 1 as const
+export const SAVE_VERSION = 3 as const
 export const GAME_STORE_STORAGE_KEY = 'base-10-save'
 export const MAX_SAVE_JSON_CHARS = 100_000
 
@@ -34,6 +36,7 @@ export interface PersistedSaveState {
   grade: Grade
   language: Language
   muted: boolean
+  autoStart: boolean
   unlockedMaps: MapId[]
   mapProgress: Partial<Record<MapId, MapProgress>>
   towerXp: Record<TowerFamilyId, number>
@@ -52,12 +55,13 @@ export interface GameStore extends PersistedSaveState {
   setGrade: (grade: Grade) => void
   setLanguage: (language: Language) => void
   setMuted: (muted: boolean) => void
+  setAutoStart: (autoStart: boolean) => void
   recordMapCompletion: (mapId: MapId, grade: Grade, medal: Medal) => void
   addTowerXp: (family: TowerFamilyId, amount: number) => void
   unlockUpgrade: (
     family: TowerFamilyId,
-    path: UpgradeNode['path'],
-    tier: UpgradeNode['tier'],
+    stage: TowerStageId,
+    tier: UpgradeTier,
   ) => boolean
   setArcadeBest: (best: ArcadeBest) => void
   exportSave: () => string
@@ -74,6 +78,7 @@ export function createDefaultSaveState(): PersistedSaveState {
     grade: 'primaire',
     language: 'fr',
     muted: false,
+    autoStart: false,
     unlockedMaps: ['tutorial', 'chapter1-01'],
     mapProgress: {},
     towerXp: { add: 0, sub: 0, eq: 0 },
@@ -103,6 +108,7 @@ const SAVE_STATE_KEYS = [
   'grade',
   'language',
   'muted',
+  'autoStart',
   'unlockedMaps',
   'mapProgress',
   'towerXp',
@@ -110,7 +116,7 @@ const SAVE_STATE_KEYS = [
   'arcadeBest',
 ] as const
 const KNOWN_MAP_IDS = new Set(Object.keys(MAPS_BY_ID))
-const KNOWN_UPGRADES = new Map<string, UpgradeNode>(
+const KNOWN_UPGRADES = new Map<string, StageUpgradeNode>(
   TOWER_UPGRADE_NODES.map((node) => [node.id, node]),
 )
 
@@ -138,6 +144,7 @@ function validateSaveState(value: unknown): value is PersistedSaveState {
     !GRADES.includes(value.grade as Grade) ||
     !LANGUAGES.includes(value.language as Language) ||
     typeof value.muted !== 'boolean' ||
+    typeof value.autoStart !== 'boolean' ||
     !Array.isArray(value.unlockedMaps) ||
     !value.unlockedMaps.every(
       (id): id is MapId => typeof id === 'string' && KNOWN_MAP_IDS.has(id),
@@ -192,7 +199,7 @@ function validateSaveState(value: unknown): value is PersistedSaveState {
     if (
       unlocked.has(node.id) &&
       node.tier > 1 &&
-      !unlocked.has(`${node.family}:${node.path}:${node.tier - 1}`)
+      !unlocked.has(`${node.stage}:${node.tier - 1}`)
     ) {
       return false
     }
@@ -235,6 +242,7 @@ function persistedState(state: GameStore): PersistedSaveState {
     grade: state.grade,
     language: state.language,
     muted: state.muted,
+    autoStart: state.autoStart,
     unlockedMaps: state.unlockedMaps,
     mapProgress: state.mapProgress,
     towerXp: state.towerXp,
@@ -249,7 +257,6 @@ function mergePersistedState(
 ): GameStore {
   const save = { version: SAVE_VERSION, state: persisted }
   if (!validateSave(save)) {
-    console.warn('Ignoring invalid Base-10 save data in browser storage.')
     return current
   }
   return { ...current, ...save.state }
@@ -276,6 +283,7 @@ function createStore(set: (partial: Partial<GameStore>) => void, get: () => Game
     setGrade: (grade: Grade) => set({ grade }),
     setLanguage: (language: Language) => set({ language }),
     setMuted: (muted: boolean) => set({ muted }),
+    setAutoStart: (autoStart: boolean) => set({ autoStart }),
     recordMapCompletion: (mapId: MapId, grade: Grade, medal: Medal) => {
       const current = get()
       if (!current.unlockedMaps.includes(mapId)) return
@@ -316,15 +324,17 @@ function createStore(set: (partial: Partial<GameStore>) => void, get: () => Game
     },
     unlockUpgrade: (
       family: TowerFamilyId,
-      path: UpgradeNode['path'],
-      tier: UpgradeNode['tier'],
+      stage: TowerStageId,
+      tier: UpgradeTier,
     ) => {
-      const node = TOWER_FAMILIES[family].upgrades[path.charCodeAt(0) - 65][tier - 1]
+      const stageDef = TOWER_STAGES[stage]
+      if (stageDef.family !== family) return false
+      const node = stageDef.upgrades[tier - 1]
       const current = get()
       if (current.unlockedUpgrades.includes(node.id) || current.towerXp[family] < node.xpCost) {
         return false
       }
-      if (tier > 1 && !current.unlockedUpgrades.includes(`${family}:${path}:${tier - 1}`)) {
+      if (tier > 1 && !current.unlockedUpgrades.includes(`${stage}:${tier - 1}`)) {
         return false
       }
       set({
@@ -360,6 +370,7 @@ export const useGameStore = create<GameStore>()(
         grade: state.grade,
         language: state.language,
         muted: state.muted,
+        autoStart: state.autoStart,
         unlockedMaps: state.unlockedMaps,
         mapProgress: state.mapProgress,
         towerXp: state.towerXp,
@@ -372,12 +383,10 @@ export const useGameStore = create<GameStore>()(
   ),
 )
 
-/** Serialize the current persisted game profile without using a React hook. */
 export function exportSave(): string {
   return useGameStore.getState().exportSave()
 }
 
-/** Validate and synchronously apply a versioned save without using a React hook. */
 export function importSave(json: string): SaveImportResult {
   return useGameStore.getState().importSave(json)
 }

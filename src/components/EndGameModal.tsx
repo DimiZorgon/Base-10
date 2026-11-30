@@ -51,7 +51,7 @@ export function EndGameModal({
   const xpGained = Object.values(finish.xpEarned).reduce((total, xp) => total + xp, 0)
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#252523]/65 p-3">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#18181b]/68 p-3">
       <section
         ref={dialogRef}
         role="dialog"
@@ -59,33 +59,36 @@ export function EndGameModal({
         aria-labelledby="end-game-title"
         onKeyDown={handleKeyDown}
         tabIndex={-1}
-        className="max-h-[92vh] w-full max-w-md overflow-y-auto border-2 border-[#252523] bg-[#fffdf8] p-5 shadow-[6px_6px_0_#252523]"
+        className="neo-card max-h-[92vh] w-full max-w-md overflow-y-auto p-5"
       >
-        <p className="mb-2 font-mono text-[11px] font-bold">{t('appTitle')}</p>
-        <h2 id="end-game-title" className="text-3xl font-black">
+        <p className="eyebrow">{t('appTitle')}</p>
+        <h2
+          id="end-game-title"
+          className={`text-3xl font-black ${finish.victory ? 'text-[#16a34a]' : 'text-[#e11d48]'}`}
+        >
           {finish.victory ? t('victory') : t('defeat')}
         </h2>
-        <dl className="mt-5 grid grid-cols-2 gap-3 border-y-2 border-[#252523] py-4">
-          <div><dt className="text-xs text-[#6f6a60]">{t('score')}</dt><dd className="text-xl font-black">{finish.totalResolved}</dd></div>
-          <div><dt className="text-xs text-[#6f6a60]">{t('manualSolves')}</dt><dd className="text-xl font-black">{finish.manualKills}</dd></div>
-          <div><dt className="text-xs text-[#6f6a60]">{t('towerSolves')}</dt><dd className="text-xl font-black">{finish.towerKills}</dd></div>
-          <div><dt className="text-xs text-[#6f6a60]">{t('accuracy')}</dt><dd className="text-xl font-black">{Math.round(finish.accuracy * 100)}%</dd></div>
-          <div><dt className="text-xs text-[#6f6a60]">{t('bestCombo')}</dt><dd className="text-xl font-black">{finish.bestCombo}</dd></div>
-          <div><dt className="text-xs text-[#6f6a60]">{t('wave')}</dt><dd className="text-xl font-black">{finish.waveReached}</dd></div>
-          <div><dt className="text-xs text-[#6f6a60]">{t('towerMvp')}</dt><dd className="text-xl font-black">{towerMvpFamily ? t(FAMILY_LABELS[towerMvpFamily]) : '—'}</dd></div>
-          <div><dt className="text-xs text-[#6f6a60]">{t('xpGained')}</dt><dd className="text-xl font-black">{xpGained} XP</dd></div>
+        <dl className="mt-4 grid grid-cols-2 gap-3 border-y-2 border-[#18181b] py-4">
+          <div><dt className="text-xs text-[#52525b]">{t('score')}</dt><dd className="font-mono text-xl font-black">{finish.totalResolved}</dd></div>
+          <div><dt className="text-xs text-[#52525b]">{t('manualSolves')}</dt><dd className="font-mono text-xl font-black">{finish.manualKills}</dd></div>
+          <div><dt className="text-xs text-[#52525b]">{t('towerSolves')}</dt><dd className="font-mono text-xl font-black">{finish.towerKills}</dd></div>
+          <div><dt className="text-xs text-[#52525b]">{t('accuracy')}</dt><dd className="font-mono text-xl font-black">{Math.round(finish.accuracy * 100)}%</dd></div>
+          <div><dt className="text-xs text-[#52525b]">{t('bestCombo')}</dt><dd className="font-mono text-xl font-black">×{finish.bestCombo}</dd></div>
+          <div><dt className="text-xs text-[#52525b]">{t('wave')}</dt><dd className="font-mono text-xl font-black">{finish.waveReached}</dd></div>
+          <div><dt className="text-xs text-[#52525b]">{t('towerMvp')}</dt><dd className="text-lg font-black">{towerMvpFamily ? t(FAMILY_LABELS[towerMvpFamily]) : '—'}</dd></div>
+          <div><dt className="text-xs text-[#52525b]">{t('xpGained')}</dt><dd className="font-mono text-xl font-black text-[#7c3aed]">+{xpGained} XP</dd></div>
         </dl>
-        <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          <button ref={closeRef} type="button" onClick={onReplay} className="min-h-12 border-2 border-[#252523] bg-[#f5c84c] px-3 font-bold shadow-[3px_3px_0_#252523]">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <button ref={closeRef} type="button" onClick={onReplay} className="neo-btn bg-[#facc15] px-3 py-2.5 font-black">
             {t('restart')}
           </button>
           {finish.victory && (
-            <button type="button" onClick={onNextLevel} className="min-h-12 border-2 border-[#252523] bg-[#70b85d] px-3 font-bold shadow-[3px_3px_0_#252523]">
-              {nextLevelLabel ?? t('next')}
+            <button type="button" onClick={onNextLevel} className="neo-btn bg-[#4ade80] px-3 py-2.5 font-black">
+              {nextLevelLabel ?? t('continue')}
             </button>
           )}
         </div>
-        <button type="button" onClick={onBack} className="mt-3 min-h-11 w-full border-2 border-[#252523] bg-[#fffdf8] px-3 font-bold">
+        <button type="button" onClick={onBack} className="neo-btn mt-2.5 w-full bg-[#f3ede0] px-3 py-2">
           {t('back')}
         </button>
       </section>

@@ -6,9 +6,23 @@ export type Language = (typeof LANGUAGES)[number]
 
 export const TOWER_FAMILY_IDS = ['add', 'sub', 'eq'] as const
 export type TowerFamilyId = (typeof TOWER_FAMILY_IDS)[number]
+
+export const TOWER_STAGE_IDS = [
+  'add',
+  'mul',
+  'pow',
+  'sub',
+  'div',
+  'sqrt',
+  'eq',
+  'eq_master',
+] as const
+export type TowerStageId = (typeof TOWER_STAGE_IDS)[number]
+
 export const TOWER_OPERATORS = ['+', '-', '=', '×', '÷', '^', '√', '()'] as const
 export type TowerOperator = (typeof TOWER_OPERATORS)[number]
-export type UpgradePathId = 'A' | 'B' | 'C'
+
+export type UpgradeTier = 1 | 2 | 3
 
 export const MAP_IDS = [
   'tutorial',
@@ -37,16 +51,60 @@ export type MapThemeId =
   | 'gymnasium-court'
   | 'exam-paper'
 
-export interface UpgradeNode {
-  readonly id: `${TowerFamilyId}:${UpgradePathId}:${1 | 2 | 3 | 4 | 5}`
+export type MapPropKind =
+  | 'desk'
+  | 'teacher-desk'
+  | 'chalkboard'
+  | 'tree'
+  | 'bush'
+  | 'bench'
+  | 'bookshelf'
+  | 'lab-bench'
+  | 'cafeteria-table'
+  | 'locker'
+  | 'ruler-eraser'
+  | 'notebook-stack'
+  | 'gym-hoop'
+  | 'clock'
+  | 'globe'
+  | 'hopscotch'
+  | 'pencil-cup'
+
+export interface StageUpgradeNode {
+  readonly id: `${TowerStageId}:${UpgradeTier}`
   readonly family: TowerFamilyId
-  readonly path: UpgradePathId
-  readonly tier: 1 | 2 | 3 | 4 | 5
+  readonly stage: TowerStageId
+  readonly tier: UpgradeTier
   readonly name: string
   readonly description: string
+  readonly coinCost: number
   readonly xpCost: number
-  readonly operatorsUnlocked: readonly TowerOperator[]
-  readonly unlocksParentheses: boolean
+  readonly rangeBonus: number
+  readonly cooldownMultiplier: number
+  readonly extraOps?: readonly TowerOperator[]
+  readonly maxTargets?: number
+  readonly reductionsPerHit?: number
+  readonly slowsEnemies?: boolean
+  readonly neutralizesSplitters?: boolean
+  readonly coinBonusMultiplier?: number
+  readonly xpMultiplier?: number
+  readonly multiValidate?: boolean
+  readonly emergencyTwoTerms?: boolean
+}
+
+export interface TowerStageDefinition {
+  readonly id: TowerStageId
+  readonly family: TowerFamilyId
+  readonly name: string
+  readonly operator: '+' | '×' | 'xⁿ' | '-' | '÷' | '√' | '=' | '≡'
+  readonly color: string
+  readonly accentColor: string
+  readonly baseOps: readonly TowerOperator[]
+  readonly range: number
+  readonly cooldownMs: number
+  readonly evolveCost: number
+  readonly nextStage: TowerStageId | null
+  readonly upgrades: readonly [StageUpgradeNode, StageUpgradeNode, StageUpgradeNode]
 }
 
 export interface TowerFamily {
@@ -57,11 +115,8 @@ export interface TowerFamily {
   readonly cost: number
   readonly range: number
   readonly cooldownMs: number
-  readonly upgrades: readonly [
-    readonly [UpgradeNode, UpgradeNode, UpgradeNode, UpgradeNode, UpgradeNode],
-    readonly [UpgradeNode, UpgradeNode, UpgradeNode, UpgradeNode, UpgradeNode],
-    readonly [UpgradeNode, UpgradeNode, UpgradeNode, UpgradeNode, UpgradeNode],
-  ]
+  readonly baseStage: TowerStageId
+  readonly stages: readonly TowerStageId[]
 }
 
 export type EnemyArchetypeId = 'normal' | 'fast' | 'tank' | 'splitter' | 'boss'
@@ -81,12 +136,27 @@ export interface Point {
   readonly x: number
   readonly y: number
 }
+
 export interface MapObstacle {
   readonly x: number
   readonly y: number
   readonly width: number
   readonly height: number
+  readonly kind: MapPropKind
+  readonly rotation?: number
+  readonly label?: string
 }
+
+export interface MapDecoration {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+  readonly kind: MapPropKind
+  readonly rotation?: number
+  readonly label?: string
+}
+
 export interface GameMap {
   readonly id: MapId
   readonly chapter: 'tutorial' | 'chapter1'
@@ -96,8 +166,10 @@ export interface GameMap {
   readonly name: string
   readonly description: string
   readonly themeId: MapThemeId
+  readonly difficultyStars: 1 | 2 | 3 | 4 | 5
   readonly paths: readonly (readonly Point[])[]
   readonly obstacles: readonly MapObstacle[]
+  readonly decorations?: readonly MapDecoration[]
 }
 
 export interface WaveSpawn {
@@ -159,10 +231,24 @@ export type UiDictionary = Readonly<{
   towerAddition: string
   towerSubtraction: string
   towerEquality: string
+  towerMul: string
+  towerPow: string
+  towerDiv: string
+  towerSqrt: string
+  towerEqMaster: string
   upgrade: string
-  upgradePathA: string
-  upgradePathB: string
-  upgradePathC: string
+  stageUpgrades: string
+  evolution: string
+  evolveTo: string
+  activeOps: string
+  tierLabel: string
+  closeInspector: string
+  cancelPlacement: string
+  keyboardHint: string
+  mapSelector: string
+  autoStart: string
+  autoStartOn: string
+  autoStartOff: string
   locked: string
   unlocked: string
   maxLevel: string
