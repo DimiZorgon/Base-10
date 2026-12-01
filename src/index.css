@@ -12,13 +12,21 @@
   --yellow: #facc15;
   --blue: #2563eb;
   --orange: #f97316;
+  --red: #dc2626;
   --neo-shadow: 3px 3px 0px #18181b;
   --neo-shadow-sm: 2px 2px 0px #18181b;
   --neo-shadow-lg: 5px 5px 0px #18181b;
+  --target-size: 24px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
 }
 
 @layer base {
@@ -30,20 +38,30 @@
   body,
   #root {
     min-height: 100%;
-    max-width: 100%;
     margin: 0;
     padding: 0;
-    overflow-x: clip;
-    overscroll-behavior-x: none;
     background-color: var(--paper-bg);
     color: var(--ink);
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
+  body {
+    overflow-wrap: break-word;
+  }
+
   h1,
   h2,
-  h3,
+  h3 {
+    font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
   .font-display {
     font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   }
@@ -57,6 +75,37 @@
   select {
     font: inherit;
   }
+
+  :where(
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"]),
+    [role="button"],
+    nav a,
+    label:has(input[type="checkbox"], input[type="radio"])
+  ) {
+    min-block-size: var(--target-size);
+    min-inline-size: var(--target-size);
+  }
+}
+
+/* Native modal <dialog> scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: min(94vw, 44rem);
+  max-height: min(90dvh, 48rem);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(24, 24, 27, 0.45);
+  backdrop-filter: blur(2px);
 }
 
 @layer components {
@@ -70,10 +119,10 @@
   }
 
   .safe-area-shell {
-    padding-top: var(--safe-top);
-    padding-right: var(--safe-right);
-    padding-bottom: var(--safe-bottom);
-    padding-left: var(--safe-left);
+    padding-top: max(0.5rem, var(--safe-top));
+    padding-right: max(0.5rem, var(--safe-right));
+    padding-bottom: max(0.5rem, var(--safe-bottom));
+    padding-left: max(0.5rem, var(--safe-left));
   }
 
   .neo-card {
@@ -95,8 +144,9 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    min-inline-size: 2.5rem;
-    min-block-size: 2.5rem;
+    min-inline-size: max(2.5rem, var(--target-size));
+    min-block-size: max(2.5rem, var(--target-size));
+    padding-inline: 0.75rem;
     border: 2px solid var(--ink);
     box-shadow: var(--neo-shadow);
     border-radius: 0.625rem;
@@ -140,15 +190,15 @@
 
   .numpad {
     display: grid;
-    gap: 8px;
+    gap: 6px;
   }
 
   .numpad-display {
     display: flex;
-    min-height: 46px;
+    min-height: 44px;
     align-items: center;
     justify-content: flex-end;
-    padding: 6px 12px;
+    padding: 4px 12px;
     border: 2px solid var(--ink);
     border-radius: 0.625rem;
     background: #fffdf8;
@@ -160,11 +210,11 @@
   .numpad-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 7px;
+    gap: 6px;
   }
 
   .numpad-key {
-    min-height: 48px;
+    min-height: max(44px, var(--target-size));
     border: 2px solid var(--ink);
     border-radius: 0.625rem;
     background: #fffdf8;
@@ -173,7 +223,7 @@
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 19px;
+    font-size: 18px;
     font-weight: 800;
     transition: transform 90ms ease, box-shadow 90ms ease;
   }
@@ -195,18 +245,11 @@
   .numpad-key--submit {
     grid-column: span 2;
     background: #4ade80;
-    font-size: 22px;
+    font-size: 20px;
   }
 
   .numpad-spacer {
     min-width: 0;
-  }
-}
-
-@media (pointer: coarse) {
-  .neo-btn,
-  .numpad-key {
-    min-block-size: 2.85rem;
   }
 }
 
@@ -218,8 +261,10 @@
   80% { transform: translateX(4px); }
 }
 
-.animate-comic-shake {
-  animation: comic-shake 260ms ease-in-out;
+@media (prefers-reduced-motion: no-preference) {
+  .animate-comic-shake {
+    animation: comic-shake 260ms ease-in-out;
+  }
 }
 
 :where(a:any-link, button, summary, input, select, textarea, [tabindex]):focus-visible {

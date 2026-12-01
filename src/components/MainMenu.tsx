@@ -1,216 +1,206 @@
 import {
-  BookOpen,
-  FlaskConical,
-  GitBranch,
+  Compass,
   GraduationCap,
-  Infinity as InfinityIcon,
-  Languages,
-  Map as MapIcon,
+  Rocket,
   Settings,
-  Volume2,
-  VolumeX,
+  SlidersHorizontal,
+  Star,
+  Trophy,
+  User,
+  Users,
+  Zap,
 } from 'lucide-react'
-import type { Grade } from '../data/types'
-import { translate } from '../data/i18n'
-import { useGameStore } from '../store/useGameStore'
+import { t } from '../data/i18n'
+import { LESSONS } from '../data/lessons'
+import type { ScreenRoute } from '../data/types'
+import { getActiveProfile, useGameStore } from '../store/useGameStore'
 
 export interface MainMenuProps {
-  onTutorial?: () => void
-  onCampaign?: () => void
-  onSandbox?: () => void
-  onArcade?: () => void
-  onTowerUpgrades?: () => void
-  onSettings?: () => void
-  onGradeChange?: (grade: Grade) => void
-  onUpgrades?: () => void
-}
-
-const GRADES: readonly Grade[] = ['primaire', 'college', 'lycee']
-const GRADE_BADGE: Record<Grade, string> = {
-  primaire: 'ℕ  (0, 1, 2…)',
-  college: 'ℤ  (−5, √9, 2²)',
-  lycee: 'ℚ  (3/4, −5/2)',
+  onNavigate: (route: ScreenRoute) => void
+  onOpenProfiles: () => void
+  onOpenHallOfFame: () => void
+  onOpenSettings: () => void
 }
 
 export function MainMenu({
-  onTutorial,
-  onCampaign,
-  onSandbox,
-  onArcade,
-  onTowerUpgrades,
-  onSettings,
-  onGradeChange,
-  onUpgrades,
+  onNavigate,
+  onOpenProfiles,
+  onOpenHallOfFame,
+  onOpenSettings,
 }: MainMenuProps) {
-  const grade = useGameStore((state) => state.grade)
-  const language = useGameStore((state) => state.language)
-  const muted = useGameStore((state) => state.muted)
-  const arcadeBest = useGameStore((state) => state.arcadeBest)
-  const setGrade = useGameStore((state) => state.setGrade)
-  const setLanguage = useGameStore((state) => state.setLanguage)
-  const setMuted = useGameStore((state) => state.setMuted)
+  const locale = useGameStore((s) => s.locale)
+  const setLocale = useGameStore((s) => s.setLocale)
+  const profiles = useGameStore((s) => s.profiles)
+  const activeProfileId = useGameStore((s) => s.activeProfileId)
+  const profile = getActiveProfile({ profiles, activeProfileId })
 
-  const gradeLabel: Record<Grade, 'gradePrimary' | 'gradeMiddle' | 'gradeHigh'> = {
-    primaire: 'gradePrimary',
-    college: 'gradeMiddle',
-    lycee: 'gradeHigh',
-  }
+  const earnedStars = Object.values(profile.lessonStars).reduce((sum, n) => sum + n, 0)
+  const maxStars = LESSONS.length * 3
 
-  const handleGrade = (nextGrade: Grade) => {
-    setGrade(nextGrade)
-    onGradeChange?.(nextGrade)
-  }
+  const modes: {
+    key: string
+    titleKey: string
+    descKey: string
+    bg: string
+    badgeBg: string
+    icon: React.ReactNode
+    route: ScreenRoute
+  }[] = [
+    {
+      key: 'academy',
+      titleKey: 'modeAcademyTitle',
+      descKey: 'modeAcademyDesc',
+      bg: '#dcfce7',
+      badgeBg: '#16a34a',
+      icon: <GraduationCap className="h-6 w-6 text-white" aria-hidden="true" />,
+      route: { name: 'academy' },
+    },
+    {
+      key: 'arcade',
+      titleKey: 'modeArcadeTitle',
+      descKey: 'modeArcadeDesc',
+      bg: '#fef9c3',
+      badgeBg: '#ca8a04',
+      icon: <Zap className="h-6 w-6 text-white" aria-hidden="true" />,
+      route: { name: 'arcade' },
+    },
+    {
+      key: 'campaign',
+      titleKey: 'modeCampaignTitle',
+      descKey: 'modeCampaignDesc',
+      bg: '#dbeafe',
+      badgeBg: '#2563eb',
+      icon: <Rocket className="h-6 w-6 text-white" aria-hidden="true" />,
+      route: { name: 'campaign' },
+    },
+    {
+      key: 'custom',
+      titleKey: 'modeCustomTitle',
+      descKey: 'modeCustomDesc',
+      bg: '#ffedd5',
+      badgeBg: '#ea580c',
+      icon: <SlidersHorizontal className="h-6 w-6 text-white" aria-hidden="true" />,
+      route: { name: 'custom' },
+    },
+    {
+      key: 'factoroids',
+      titleKey: 'modeFactoroidsTitle',
+      descKey: 'modeFactoroidsDesc',
+      bg: '#f3e8ff',
+      badgeBg: '#9333ea',
+      icon: <Compass className="h-6 w-6 text-white" aria-hidden="true" />,
+      route: { name: 'factoroids' },
+    },
+    {
+      key: 'multiplayer',
+      titleKey: 'modeMultiplayerTitle',
+      descKey: 'modeMultiplayerDesc',
+      bg: '#fee2e2',
+      badgeBg: '#dc2626',
+      icon: <Users className="h-6 w-6 text-white" aria-hidden="true" />,
+      route: { name: 'multiplayerSetup' },
+    },
+  ]
 
   return (
-    <div className="notebook-paper safe-area-shell min-h-screen">
-      <main className="mx-auto w-[min(1140px,calc(100%-24px))] py-6 sm:w-[min(1140px,calc(100%-32px))] sm:py-10">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#18181b] pb-5">
-          <div className="flex items-center gap-3.5">
-            <span
-              aria-hidden="true"
-              className="grid aspect-square w-14 -rotate-6 place-items-center rounded-xl border-2 border-[#18181b] bg-[#facc15] font-mono text-2xl font-black shadow-[3px_3px_0_#18181b]"
-            >
+    <div className="notebook-paper safe-area-shell min-h-dvh">
+      <div className="mx-auto flex max-w-5xl flex-col gap-5 px-2 py-4 sm:px-6 sm:py-6">
+        {/* Top bar */}
+        <header className="neo-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-[var(--ink)] bg-[#facc15] font-mono text-xl font-extrabold shadow-[2px_2px_0_#18181b]">
               10
-            </span>
+            </div>
             <div>
-              <p className="eyebrow">LABO-118 × TOWER DEFENSE</p>
-              <h1 className="m-0 text-3xl font-black tracking-tight sm:text-4xl">
-                {translate(language, 'appTitle')}
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {t(locale, 'appName')}
               </h1>
+              <p className="text-xs font-semibold text-[var(--muted)] sm:text-sm">
+                {t(locale, 'appTagline')}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setLanguage(language === 'fr' ? 'en' : 'fr')}
-              className="neo-btn px-3 py-1.5 text-xs font-extrabold uppercase"
+              onClick={onOpenProfiles}
+              className="neo-btn bg-[#dbeafe] px-3 text-sm"
             >
-              <Languages className="h-4 w-4" />
-              {language.toUpperCase()}
+              <span
+                className="flex h-5 w-5 items-center justify-center rounded-full border border-[var(--ink)] text-white"
+                style={{ backgroundColor: profile.avatarColor }}
+              >
+                <User className="h-3 w-3" aria-hidden="true" />
+              </span>
+              <span>{profile.name}</span>
             </button>
+
+            <div className="neo-card-sm flex items-center gap-1.5 bg-[#fef9c3] px-2.5 py-1.5 font-mono text-xs font-extrabold">
+              <Star className="h-4 w-4 fill-[#facc15] text-[var(--ink)]" aria-hidden="true" />
+              <span>{t(locale, 'starsProgress', { earned: earnedStars, total: maxStars })}</span>
+            </div>
+
             <button
               type="button"
-              aria-label={translate(language, 'audio')}
-              onClick={() => setMuted(!muted)}
-              className="neo-btn px-3 py-1.5 text-xs"
+              onClick={onOpenHallOfFame}
+              aria-label={t(locale, 'hallOfFame')}
+              className="neo-btn bg-white px-2.5 text-sm"
             >
-              {muted ? <VolumeX className="h-4 w-4 text-[#e11d48]" /> : <Volume2 className="h-4 w-4 text-[#16a34a]" />}
+              <Trophy className="h-4 w-4 text-[#ca8a04]" aria-hidden="true" />
+              <span className="hidden sm:inline">{t(locale, 'hallOfFame')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLocale(locale === 'fr' ? 'en' : 'fr')}
+              className="neo-btn bg-[var(--paper-tint)] px-2.5 font-mono text-xs"
+            >
+              {locale.toUpperCase()}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label={t(locale, 'settings')}
+              className="neo-btn bg-white px-2.5"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </header>
 
-        <section
-          aria-label={translate(language, 'menuPlay')}
-          className="mt-6 grid gap-5 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_310px]"
-        >
-          <div className="neo-card p-5 sm:p-7">
-            <p className="eyebrow">{translate(language, 'campaignProgress')}</p>
-            <h2 className="mb-6 text-2xl font-black leading-tight sm:text-4xl">
-              {translate(language, 'tagline')}
-            </h2>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                className="neo-btn min-h-16 justify-start bg-[#fef08a] px-4 py-3 text-left text-base"
-                onClick={onTutorial}
-              >
-                <BookOpen className="h-5 w-5 shrink-0" />
-                <span>{translate(language, 'menuTutorial')}</span>
-              </button>
-
-              <button
-                type="button"
-                className="neo-btn min-h-16 justify-start bg-[#4ade80] px-4 py-3 text-left text-base"
-                onClick={onCampaign}
-              >
-                <MapIcon className="h-5 w-5 shrink-0" />
-                <span>{translate(language, 'menuCampaign')}</span>
-              </button>
-
-              <button
-                type="button"
-                className="neo-btn min-h-16 justify-start bg-[#bae6fd] px-4 py-3 text-left text-base"
-                onClick={onSandbox}
-              >
-                <FlaskConical className="h-5 w-5 shrink-0" />
-                <span>{translate(language, 'menuSandbox')}</span>
-              </button>
-
-              <button
-                type="button"
-                className="neo-btn min-h-16 justify-between bg-[#fed7aa] px-4 py-3 text-left text-base"
-                onClick={onArcade}
-              >
-                <span className="flex items-center gap-2">
-                  <InfinityIcon className="h-5 w-5 shrink-0" />
-                  {translate(language, 'menuArcade')}
-                </span>
-                {arcadeBest.wave > 0 && (
-                  <span className="rounded border border-[#18181b] bg-white px-2 py-0.5 font-mono text-xs font-extrabold">
-                    V{arcadeBest.wave}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                className="neo-btn min-h-16 justify-start bg-[#e9d5ff] px-4 py-3 text-left text-base"
-                onClick={() => (onTowerUpgrades ?? onUpgrades)?.()}
-              >
-                <GitBranch className="h-5 w-5 shrink-0" />
-                <span>{translate(language, 'menuUpgrades')}</span>
-              </button>
-
-              <button
-                type="button"
-                className="neo-btn min-h-16 justify-start bg-[#f3ede0] px-4 py-3 text-left text-base"
-                onClick={onSettings}
-              >
-                <Settings className="h-5 w-5 shrink-0" />
-                <span>{translate(language, 'menuSettings')}</span>
-              </button>
-            </div>
-          </div>
-
-          <fieldset className="neo-card h-fit bg-[#f3ede0] p-4">
-            <legend className="flex items-center gap-1.5 rounded-lg border-2 border-[#18181b] bg-[#fffdf8] px-2.5 py-1 font-mono text-xs font-black">
-              <GraduationCap className="h-4 w-4" />
-              {translate(language, 'grade')}
-            </legend>
-            <div className="mt-2 grid gap-2.5">
-              {GRADES.map((option) => (
-                <label
-                  key={option}
-                  className={`flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-xl border-2 border-[#18181b] px-3 py-2 transition ${
-                    grade === option
-                      ? 'bg-[#facc15] shadow-[2px_2px_0_#18181b]'
-                      : 'bg-white hover:bg-[#fefce8]'
-                  }`}
+        {/* 6 TuxMath Mode Cards */}
+        <main className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {modes.map((mode) => (
+            <button
+              key={mode.key}
+              type="button"
+              onClick={() => onNavigate(mode.route)}
+              className="neo-card group flex flex-col items-start justify-between gap-4 p-5 text-left transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
+              style={{ backgroundColor: mode.bg }}
+            >
+              <div className="flex w-full items-center justify-between gap-3">
+                <span
+                  className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-[var(--ink)] shadow-[2px_2px_0_#18181b]"
+                  style={{ backgroundColor: mode.badgeBg }}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <input
-                      type="radio"
-                      name="study-grade"
-                      value={option}
-                      checked={grade === option}
-                      onChange={() => handleGrade(option)}
-                      className="h-4 w-4 accent-[#18181b]"
-                    />
-                    <span className="font-extrabold">{translate(language, gradeLabel[option])}</span>
-                  </span>
-                  <span className="font-mono text-[11px] font-bold text-[#52525b]">
-                    {GRADE_BADGE[option]}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </section>
-      </main>
+                  {mode.icon}
+                </span>
+                <span className="rounded-full border-2 border-[var(--ink)] bg-white px-2.5 py-0.5 font-mono text-xs font-extrabold uppercase">
+                  {t(locale, 'play')} →
+                </span>
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-[var(--ink)]">{t(locale, mode.titleKey)}</h2>
+                <p className="mt-1 text-sm font-medium text-[var(--muted)]">
+                  {t(locale, mode.descKey)}
+                </p>
+              </div>
+            </button>
+          ))}
+        </main>
+      </div>
     </div>
   )
 }
-
-export default MainMenu

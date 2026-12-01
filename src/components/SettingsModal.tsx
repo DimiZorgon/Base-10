@@ -1,283 +1,159 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, KeyboardEvent, ReactNode } from 'react'
-import { X } from 'lucide-react'
-import { LANGUAGES } from '../data'
-import type { Grade, Language } from '../data'
-import { translate } from '../data/i18n'
-import {
-  MAX_SAVE_JSON_CHARS,
-  useGameStore,
-} from '../store/useGameStore'
+import { Download, Upload, Volume2, VolumeX } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { t } from '../data/i18n'
+import { useGameStore, type NumpadVisibilityMode } from '../store/useGameStore'
+import { ModalDialog } from './ModalDialog'
 
-interface SettingsModalProps {
-  isOpen?: boolean
-  onClose?: () => void
+export interface SettingsModalProps {
+  open: boolean
+  onClose: () => void
 }
 
-const NOOP = () => {}
-const GRADES: readonly { value: Grade; key: 'gradePrimary' | 'gradeMiddle' | 'gradeHigh' }[] = [
-  { value: 'primaire', key: 'gradePrimary' },
-  { value: 'college', key: 'gradeMiddle' },
-  { value: 'lycee', key: 'gradeHigh' },
-]
+export function SettingsModal({ open, onClose }: SettingsModalProps) {
+  const locale = useGameStore((s) => s.locale)
+  const muted = useGameStore((s) => s.muted)
+  const numpadMode = useGameStore((s) => s.numpadMode)
+  const adaptiveSpeedDefault = useGameStore((s) => s.adaptiveSpeedDefault)
+  const setLocale = useGameStore((s) => s.setLocale)
+  const setMuted = useGameStore((s) => s.setMuted)
+  const setNumpadMode = useGameStore((s) => s.setNumpadMode)
+  const setAdaptiveSpeedDefault = useGameStore((s) => s.setAdaptiveSpeedDefault)
+  const exportSaveJson = useGameStore((s) => s.exportSaveJson)
+  const importSaveJson = useGameStore((s) => s.importSaveJson)
 
-export default function SettingsModal({
-  isOpen = true,
-  onClose = NOOP,
-}: SettingsModalProps) {
-  const grade = useGameStore((state) => state.grade)
-  const language = useGameStore((state) => state.language)
-  const muted = useGameStore((state) => state.muted)
-  const autoStart = useGameStore((state) => state.autoStart)
-  const setGrade = useGameStore((state) => state.setGrade)
-  const setLanguage = useGameStore((state) => state.setLanguage)
-  const setMuted = useGameStore((state) => state.setMuted)
-  const setAutoStart = useGameStore((state) => state.setAutoStart)
-  const resetSave = useGameStore((state) => state.resetSave)
-  const dialogRef = useRef<HTMLDivElement>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
-  const [confirmReset, setConfirmReset] = useState(false)
-  const [feedback, setFeedback] = useState<{ key: 'exportSuccess' | 'saveImportSuccess' | 'saveImportError' | 'saveInvalid' | 'saveReset'; error?: boolean } | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [statusMessage, setStatusMessage] = useState<{ text: string; ok: boolean } | null>(null)
 
-  useEffect(() => {
-    if (!isOpen) return
-    closeRef.current?.focus()
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
-
-  if (!isOpen) return null
-
-  const t = (key: Parameters<typeof translate>[1]) => translate(language, key)
-  const exportCurrentSave = () => {
-    try {
-      const json = useGameStore.getState().exportSave()
-      const url = URL.createObjectURL(
-        new Blob([json], { type: 'application/json' }),
-      )
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'base-10-save.json'
-      link.click()
-      URL.revokeObjectURL(url)
-      setFeedback({ key: 'exportSuccess' })
-    } catch {
-      setFeedback({ key: 'saveImportError', error: true })
-    }
+  const handleExport = () => {
+    const json = exportSaveJson()
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `base10-save-${new Date().toISOString().slice(0, 10)}.json`
+    link.click()
+    URL.revokeObjectURL(url)
   }
 
-  const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget
-    const file = input.files?.[0]
-    input.value = ''
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > MAX_SAVE_JSON_CHARS) {
-      setFeedback({ key: 'saveInvalid', error: true })
-      return
-    }
-    try {
-      const json = await file.text()
-      if (json.length > MAX_SAVE_JSON_CHARS) {
-        setFeedback({ key: 'saveInvalid', error: true })
-        return
-      }
-      const result = useGameStore.getState().importSave(json)
-      setFeedback(
-        result.success
-          ? { key: 'saveImportSuccess' }
-          : { key: 'saveInvalid', error: true },
-      )
-    } catch {
-      setFeedback({ key: 'saveImportError', error: true })
-    }
+    const text = await file.text()
+    const ok = importSaveJson(text)
+    setStatusMessage({
+      text: t(locale, ok ? 'importSuccess' : 'importError'),
+      ok,
+    })
+    e.target.value = ''
   }
-
-  const handleDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Tab' || !dialogRef.current) return
-    const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), select:not(:disabled), input:not(:disabled)',
-    )
-    if (focusable.length === 0) return
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
-
-  const label = (children: ReactNode, htmlFor: string) => (
-    <label className="mb-1.5 block text-sm font-extrabold" htmlFor={htmlFor}>{children}</label>
-  )
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[rgb(24_24_27_/_68%)] p-3 sm:p-6">
-      <div
-        ref={dialogRef}
-        aria-labelledby="settings-title"
-        aria-modal="true"
-        className="neo-card my-auto w-full max-w-xl bg-[#faf7f0] p-4 sm:p-6"
-        onKeyDown={handleDialogKeyDown}
-        role="dialog"
-        tabIndex={-1}
-      >
-        <header className="mb-5 flex items-start justify-between gap-4 border-b-2 border-[#18181b] pb-3">
-          <div>
-            <p className="eyebrow">{t('appTitle')} · {t('menuSettings')}</p>
-            <h2 className="m-0 text-2xl font-black" id="settings-title">{t('settings')}</h2>
-          </div>
-          <button
-            aria-label={t('close')}
-            className="neo-btn h-10 w-10 p-0"
-            onClick={onClose}
-            ref={closeRef}
-            type="button"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </header>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            {label(t('grade'), 'settings-grade')}
-            <select
-              className="min-h-11 w-full rounded-lg border-2 border-[#18181b] bg-white px-3 font-semibold"
-              id="settings-grade"
-              onChange={(event) => setGrade(event.target.value as Grade)}
-              value={grade}
-            >
-              {GRADES.map((option) => (
-                <option key={option.value} value={option.value}>{t(option.key)}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            {label(t('language'), 'settings-language')}
-            <select
-              className="min-h-11 w-full rounded-lg border-2 border-[#18181b] bg-white px-3 font-semibold"
-              id="settings-language"
-              onChange={(event) => setLanguage(event.target.value as Language)}
-              value={language}
-            >
-              {LANGUAGES.map((option) => (
-                <option key={option} value={option}>
-                  {t(option === 'fr' ? 'french' : 'english')}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="my-4 grid gap-3 sm:grid-cols-2">
-          <div className="flex items-center justify-between rounded-xl border-2 border-[#18181b] bg-white p-3">
-            <span className="font-extrabold">{t('audio')}</span>
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      title={t(locale, 'settingsTitle')}
+      closeLabel={t(locale, 'close')}
+    >
+      <div className="space-y-4">
+        <div className="neo-card-sm flex items-center justify-between gap-3 bg-white p-3">
+          <span className="font-bold">{t(locale, 'languageLabel')}</span>
+          <div className="flex gap-1.5">
             <button
-              aria-checked={!muted}
-              aria-label={t('audio')}
-              className="neo-btn min-w-24 bg-[#facc15] px-3 py-1.5 text-sm"
-              onClick={() => setMuted(!muted)}
-              role="switch"
               type="button"
+              onClick={() => setLocale('fr')}
+              className={`neo-btn px-3 text-sm ${locale === 'fr' ? 'bg-[#facc15]' : ''}`}
             >
-              {t(muted ? 'audioOff' : 'audioOn')}
+              FR
             </button>
-          </div>
-          <div className="flex items-center justify-between rounded-xl border-2 border-[#18181b] bg-white p-3">
-            <span className="font-extrabold">{t('autoStart')}</span>
             <button
-              aria-checked={autoStart}
-              aria-label={t('autoStart')}
-              className="neo-btn min-w-24 px-3 py-1.5 text-sm"
-              style={{ backgroundColor: autoStart ? '#bbf7d0' : '#f3ede0' }}
-              onClick={() => setAutoStart(!autoStart)}
-              role="switch"
               type="button"
+              onClick={() => setLocale('en')}
+              className={`neo-btn px-3 text-sm ${locale === 'en' ? 'bg-[#facc15]' : ''}`}
             >
-              {t(autoStart ? 'audioOn' : 'audioOff')}
+              EN
             </button>
           </div>
         </div>
 
-        <section aria-label={t('settings')} className="grid gap-3 sm:grid-cols-2">
+        <div className="neo-card-sm flex items-center justify-between gap-3 bg-white p-3">
+          <span className="font-bold">{t(locale, 'audioLabel')}</span>
           <button
-            className="neo-btn bg-[#4ade80] p-3 text-sm font-black"
-            onClick={exportCurrentSave}
             type="button"
+            onClick={() => setMuted(!muted)}
+            className={`neo-btn px-3 text-sm ${muted ? 'bg-[#fee2e2]' : 'bg-[#dcfce7]'}`}
           >
-            {t('saveExport')}
+            {muted ? (
+              <>
+                <VolumeX className="h-4 w-4" aria-hidden="true" />
+                <span>{t(locale, 'soundOff')}</span>
+              </>
+            ) : (
+              <>
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+                <span>{t(locale, 'soundOn')}</span>
+              </>
+            )}
           </button>
-          <label className="neo-btn cursor-pointer bg-[#bae6fd] p-3 text-sm font-black">
-            <span>{t('saveImport')}</span>
-            <input
-              accept=".json,application/json"
-              aria-label={t('saveImport')}
-              className="sr-only"
-              onChange={importFile}
-              type="file"
-            />
+        </div>
+
+        <div className="neo-card-sm space-y-2 bg-white p-3">
+          <label htmlFor="numpad-mode-select" className="block font-bold">
+            {t(locale, 'numpadModeLabel')}
           </label>
-        </section>
-
-        {feedback && (
-          <p
-            aria-live="polite"
-            className={`mt-4 rounded-lg border-2 p-3 text-sm font-bold ${feedback.error ? 'border-red-800 bg-red-100 text-red-900' : 'border-green-800 bg-green-100 text-green-900'}`}
-            role={feedback.error ? 'alert' : 'status'}
+          <select
+            id="numpad-mode-select"
+            value={numpadMode}
+            onChange={(e) => setNumpadMode(e.target.value as NumpadVisibilityMode)}
+            className="w-full rounded-lg border-2 border-[var(--ink)] bg-[var(--paper-card)] px-3 py-2 text-sm font-semibold"
           >
-            {feedback.key === 'saveReset'
-              ? `${t(feedback.key)} ✓`
-              : t(feedback.key)}
+            <option value="auto">{t(locale, 'numpadAuto')}</option>
+            <option value="always">{t(locale, 'numpadAlways')}</option>
+            <option value="hidden">{t(locale, 'numpadHidden')}</option>
+          </select>
+        </div>
+
+        <label className="neo-card-sm flex cursor-pointer items-center justify-between gap-3 bg-white p-3">
+          <span className="font-bold">{t(locale, 'adaptiveDefaultLabel')}</span>
+          <input
+            type="checkbox"
+            checked={adaptiveSpeedDefault}
+            onChange={(e) => setAdaptiveSpeedDefault(e.target.checked)}
+            className="h-5 w-5 accent-[var(--blue)]"
+          />
+        </label>
+
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button type="button" onClick={handleExport} className="neo-btn flex-1 bg-[#dbeafe] px-3 text-sm">
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>{t(locale, 'exportSave')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="neo-btn flex-1 bg-[#fef9c3] px-3 text-sm"
+          >
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            <span>{t(locale, 'importSave')}</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+        </div>
+
+        {statusMessage && (
+          <p
+            className={`rounded-lg border-2 border-[var(--ink)] px-3 py-2 text-sm font-bold ${
+              statusMessage.ok ? 'bg-[#dcfce7]' : 'bg-[#fee2e2]'
+            }`}
+          >
+            {statusMessage.text}
           </p>
         )}
-
-        <footer className="mt-5 border-t-2 border-[#18181b] pt-4">
-          {!confirmReset ? (
-            <button
-              className="neo-btn bg-[#fed7aa] px-4 py-2 text-sm font-black"
-              onClick={() => setConfirmReset(true)}
-              type="button"
-            >
-              {t('saveReset')}
-            </button>
-          ) : (
-            <section
-              aria-labelledby="reset-confirm-title"
-              className="rounded-xl border-2 border-[#18181b] bg-[#fef3c7] p-3"
-              role="alertdialog"
-            >
-              <p className="mb-3 font-bold" id="reset-confirm-title">
-                {t('saveResetConfirm')}
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  className="neo-btn bg-[#f97316] px-4 py-1.5 text-white"
-                  onClick={() => {
-                    resetSave()
-                    setConfirmReset(false)
-                    setFeedback({ key: 'saveReset' })
-                  }}
-                  type="button"
-                >
-                  {t('confirm')}
-                </button>
-                <button
-                  className="neo-btn bg-white px-4 py-1.5"
-                  onClick={() => setConfirmReset(false)}
-                  type="button"
-                >
-                  {t('cancel')}
-                </button>
-              </div>
-            </section>
-          )}
-        </footer>
       </div>
-    </div>
+    </ModalDialog>
   )
 }

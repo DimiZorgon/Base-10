@@ -1,127 +1,123 @@
-import type { Language } from '../data/types'
-import { translate } from '../data/i18n'
+import { Check, Delete } from 'lucide-react'
+import type { Locale } from '../data/types'
+import { t } from '../data/i18n'
 
-export type StudyGrade = 'primaire' | 'college' | 'lycee'
-
-interface NumpadProps {
-  grade: StudyGrade
-  language?: Language
+export interface NumpadProps {
   value: string
-  feedback?: 'correct' | 'error' | null
-  onChange: (value: string) => void
+  locale: Locale
+  allowNegative: boolean
+  shake?: boolean
+  compact?: boolean
+  onDigit: (digit: string) => void
+  onToggleNegative: () => void
+  onBackspace: () => void
+  onClear: () => void
   onSubmit: () => void
-  disabled?: boolean
 }
 
-function isSubmittable(value: string) {
-  return value !== '' && value !== '-' && !value.endsWith('/')
-}
+const DIGITS = ['7', '8', '9', '4', '5', '6', '1', '2', '3']
 
-export default function Numpad({
-  grade,
-  language = 'fr',
+export function Numpad({
   value,
-  feedback = null,
-  onChange,
+  locale,
+  allowNegative,
+  shake = false,
+  compact = false,
+  onDigit,
+  onToggleNegative,
+  onBackspace,
+  onClear,
   onSubmit,
-  disabled = false,
 }: NumpadProps) {
-  const appendDigit = (digit: string) => onChange(`${value}${digit}`)
-  const appendNegativeSign = () => {
-    if (value === '') onChange('-')
-  }
-  const appendFractionSlash = () => {
-    if (value !== '' && value !== '-' && !value.includes('/')) {
-      onChange(`${value}/`)
-    }
-  }
-  const removeLastCharacter = () => onChange(value.slice(0, -1))
-  const canSubmit = !disabled && isSubmittable(value)
-
   return (
-    <section
-      className={`numpad ${feedback === 'error' ? 'animate-comic-shake' : ''}`}
-      aria-label={translate(language, 'enterAnswer')}
-    >
-      <output
-        className="numpad-display"
-        aria-label={translate(language, 'enterAnswer')}
+    <div className={`numpad ${compact ? 'gap-1.5' : ''}`}>
+      <div
+        className={`numpad-display ${shake ? 'animate-comic-shake border-[var(--red)] bg-[#fee2e2]' : ''}`}
         aria-live="polite"
-        style={{
-          backgroundColor: feedback === 'error'
-            ? '#fee2e2'
-            : feedback === 'correct'
-              ? '#dcfce7'
-              : '#fffdf8',
-        }}
       >
-        {value || '…'}
-      </output>
+        <span className={value ? 'text-[var(--ink)]' : 'text-[var(--muted)] opacity-60 text-base'}>
+          {value || t(locale, 'typeAnswerPlaceholder')}
+        </span>
+      </div>
+
       <div className="numpad-grid">
-        {[7, 8, 9, 4, 5, 6, 1, 2, 3].map((digit) => (
+        {DIGITS.slice(0, 3).map((d) => (
           <button
-            className="numpad-key"
-            disabled={disabled}
-            key={digit}
-            onClick={() => appendDigit(String(digit))}
+            key={d}
             type="button"
+            className="numpad-key"
+            onClick={() => onDigit(d)}
           >
-            {digit}
+            {d}
           </button>
         ))}
-        {grade !== 'primaire' ? (
-          <button
-            aria-label={translate(language, 'negativeSign')}
-            className="numpad-key numpad-key--operator"
-            disabled={disabled || value !== ''}
-            onClick={appendNegativeSign}
-            type="button"
-          >
-            −
-          </button>
-        ) : (
-          <span className="numpad-spacer" aria-hidden="true" />
-        )}
         <button
-          className="numpad-key"
-          disabled={disabled}
-          onClick={() => appendDigit('0')}
           type="button"
+          className="numpad-key numpad-key--operator flex items-center justify-center"
+          onClick={onBackspace}
+          aria-label={t(locale, 'backspace')}
+        >
+          <Delete className="h-5 w-5" aria-hidden="true" />
+        </button>
+
+        {DIGITS.slice(3, 6).map((d) => (
+          <button
+            key={d}
+            type="button"
+            className="numpad-key"
+            onClick={() => onDigit(d)}
+          >
+            {d}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="numpad-key numpad-key--operator"
+          onClick={onClear}
+          aria-label={t(locale, 'clearAnswer')}
+        >
+          C
+        </button>
+
+        {DIGITS.slice(6, 9).map((d) => (
+          <button
+            key={d}
+            type="button"
+            className="numpad-key"
+            onClick={() => onDigit(d)}
+          >
+            {d}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={!allowNegative}
+          className="numpad-key numpad-key--operator"
+          onClick={onToggleNegative}
+          aria-label="-"
+        >
+          +/−
+        </button>
+
+        <button
+          type="button"
+          className="numpad-key col-span-2"
+          onClick={() => onDigit('0')}
         >
           0
         </button>
-        {grade === 'lycee' ? (
-          <button
-            aria-label={translate(language, 'fraction')}
-            className="numpad-key numpad-key--operator"
-            disabled={disabled || value === '' || value === '-' || value.includes('/')}
-            onClick={appendFractionSlash}
-            type="button"
-          >
-            /
-          </button>
-        ) : (
-          <span className="numpad-spacer" aria-hidden="true" />
-        )}
         <button
-          aria-label={translate(language, 'deleteLastCharacter')}
-          className="numpad-key numpad-key--operator"
-          disabled={disabled || value === ''}
-          onClick={removeLastCharacter}
           type="button"
-        >
-          ⌫
-        </button>
-        <button
-          aria-label={translate(language, 'submitAnswer')}
-          className="numpad-key numpad-key--submit"
-          disabled={!canSubmit}
+          className="numpad-key numpad-key--submit flex items-center justify-center gap-1"
           onClick={onSubmit}
-          type="button"
+          aria-label={t(locale, 'submitAnswer')}
         >
-          ✓
+          <Check className="h-5 w-5" aria-hidden="true" />
+          <span className="text-sm font-extrabold uppercase tracking-wide">
+            {t(locale, 'submitAnswer')}
+          </span>
         </button>
       </div>
-    </section>
+    </div>
   )
 }

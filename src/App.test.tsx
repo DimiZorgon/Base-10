@@ -1,32 +1,40 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
+import { useGameStore } from './store/useGameStore'
 
-describe('Base-10 application', () => {
-  beforeAll(() => {
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      value: () => null,
-    })
+describe('App navigation', () => {
+  beforeEach(() => {
+    useGameStore.getState().resetAllData()
   })
 
-  beforeEach(() => localStorage.clear())
-
-  it('shows the playable game modes in the main menu', () => {
+  it('renders Base-10 main menu with all 6 TuxMath modes and navigates to Academy (52 lessons)', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { name: 'BASE-10' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Tutoriel/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Campagne/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Bac à sable/ })).toBeInTheDocument()
+    expect(screen.getByText('Académie')).toBeInTheDocument()
+    expect(screen.getByText('Arcade')).toBeInTheDocument()
+    expect(screen.getByText('Campagne')).toBeInTheDocument()
+    expect(screen.getByText('Partie perso')).toBeInTheDocument()
+    expect(screen.getByText('Factoroids !')).toBeInTheDocument()
+    expect(screen.getByText('Multijoueur local')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Académie'))
+    expect(screen.getByText('Académie d’Entraînement')).toBeInTheDocument()
+    expect(screen.getByText('Toutes (52)')).toBeInTheDocument()
   })
 
-  it('starts tutorial play and schedules its first wave', () => {
+  it('navigates to Factoroids mode selector and Multiplayer setup', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /Tutoriel/ }))
 
-    expect(screen.getByRole('application')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Commencer' }))
-    expect(screen.getByText('1/3')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Factoroids !'))
+    expect(screen.getByText('Mode Facteurs')).toBeInTheDocument()
+    expect(screen.getByText('Mode Fractions')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Retour'))
+    fireEvent.click(screen.getByText('Multijoueur local'))
+    expect(screen.getByText('Multijoueur Local (Hotseat)')).toBeInTheDocument()
+    expect(screen.getByText('Course au score')).toBeInTheDocument()
+    expect(screen.getByText('Élimination')).toBeInTheDocument()
   })
 })
