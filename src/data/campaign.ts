@@ -6,44 +6,44 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
     id: 'chapter-1',
     chapterNumber: 1,
     title: {
-      fr: 'Mission 1 — Orbite Seyès',
-      en: 'Mission 1 — Seyès Orbit',
+      fr: 'Chapitre 1 — Rangée Seyès',
+      en: 'Chapter 1 — Seyès Front Row',
     },
     intro: {
-      fr: 'Alerte à l’observatoire ! Des météorites d’addition dérivent vers nos 4 bureaux-igloos. Calibre le canon-compas !',
-      en: 'Alert at the observatory! Addition meteors are drifting toward our 4 desk-igloos. Calibrate the compass cannon!',
+      fr: 'Sonnerie de rentrée ! Une escadrille d’avions en papier d’addition fond sur nos 4 pupitres d’étudiant. Calibre le lance-craie !',
+      en: 'School bell rings! A squadron of addition paper planes is diving toward our 4 student desks. Calibrate the chalk launcher!',
     },
     victoryText: {
-      fr: 'Secteur Orbite Seyès sécurisé ! La flotte passe à l’hyper-cahier.',
-      en: 'Seyès Orbit secured! Fleet cleared for the next sector.',
+      fr: 'Rangée Seyès sécurisée ! Aucune feuille froissée sur les pupitres.',
+      en: 'Seyès Front Row secured! Desks kept spotless.',
     },
     accentColor: '#16a34a',
     stages: [
       {
         id: 'ch1-s1',
-        title: { fr: 'Premiers éclaireurs (+)', en: 'First Scouts (+)' },
+        title: { fr: 'Premiers planeurs (+)', en: 'First Gliders (+)' },
         missionBrief: {
-          fr: 'Intercepte 20 comètes d’addition simple (0 à 8).',
-          en: 'Intercept 20 simple addition comets (0 to 8).',
+          fr: 'Intercepte 20 avions en papier d’addition simple (1 à 8).',
+          en: 'Intercept 20 simple addition paper planes (1 to 8).',
         },
-        options: createMathOptions({ allowAddition: true, minAddend: 0, maxAddend: 8, totalQuestions: 20 }),
+        options: createMathOptions({ allowAddition: true, minAddend: 1, maxAddend: 8, totalQuestions: 20 }),
         speed: 0.85,
         maxComets: 6,
         useFeedback: true,
       },
       {
         id: 'ch1-s2',
-        title: { fr: 'Essaim de la Marge (-)', en: 'Margin Swarm (-)' },
+        title: { fr: 'Courants de la Marge (-)', en: 'Margin Drafts (-)' },
         missionBrief: {
-          fr: 'Neutralise 24 comètes mêlant additions et soustractions jusqu’à 10.',
-          en: 'Neutralize 24 comets mixing addition and subtraction up to 10.',
+          fr: 'Neutralise 24 avions mêlant additions et soustractions jusqu’à 10.',
+          en: 'Neutralize 24 paper planes mixing addition and subtraction up to 10.',
         },
         options: createMathOptions({
           allowAddition: true,
           allowSubtraction: true,
-          minAddend: 0,
+          minAddend: 1,
           maxAddend: 10,
-          minSubtrahend: 0,
+          minSubtrahend: 1,
           maxSubtrahend: 10,
           totalQuestions: 24,
         }),
@@ -53,7 +53,7 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
       },
       {
         id: 'ch1-s3',
-        title: { fr: 'Avant-garde du Cap (+ / -)', en: 'Vanguard (+ / -)' },
+        title: { fr: 'Escadrille du Bureau (+ / -)', en: 'Desk Squadron (+ / -)' },
         missionBrief: {
           fr: 'Dernier barrage du chapitre : additions et soustractions jusqu’à 20.',
           en: 'Final chapter barrage: addition and subtraction up to 20.',
@@ -77,39 +77,39 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
     id: 'chapter-2',
     chapterNumber: 2,
     title: {
-      fr: 'Mission 2 — Ceinture des Tables',
-      en: 'Mission 2 — Times Table Belt',
+      fr: 'Chapitre 2 — Allée des Tables',
+      en: 'Chapter 2 — Times Table Aisle',
     },
     intro: {
-      fr: 'Nos capteurs détectent une pluie de multiplications dans la ceinture d’astéroïdes. Prépare les tables de 0 à 10 !',
-      en: 'Sensors detect a multiplication shower in the asteroid belt. Ready your 0–10 times tables!',
+      fr: 'Attention au fond de la classe : une pluie de planeurs multiplication décolle des cahiers. Révise les tables de 1 à 10 !',
+      en: 'Watch the back of the classroom! Multiplication gliders are launching from notebooks. Ready your 1–10 times tables!',
     },
     victoryText: {
-      fr: 'Ceinture des Tables traversée sans une égratignure sur nos boucliers !',
-      en: 'Times Table Belt cleared with shields holding strong!',
+      fr: 'Allée des Tables dégagée ! Les boucliers de craie ont tenu bon.',
+      en: 'Times Table Aisle cleared! Chalk shields held strong.',
     },
     accentColor: '#ea580c',
     stages: [
       {
         id: 'ch2-s1',
-        title: { fr: 'Croiseurs × (0–5)', en: 'Cruisers × (0–5)' },
+        title: { fr: 'Planeurs × (1–5)', en: 'Gliders × (1–5)' },
         missionBrief: {
-          fr: 'Détruis 22 comètes de multiplication des tables 0 à 5.',
-          en: 'Destroy 22 multiplication comets from tables 0 to 5.',
+          fr: 'Détruis 22 avions de multiplication des tables 1 à 5.',
+          en: 'Destroy 22 multiplication planes from tables 1 to 5.',
         },
-        options: createMathOptions({ allowMultiplication: true, minMultiplier: 0, maxMultiplier: 5, totalQuestions: 22 }),
+        options: createMathOptions({ allowMultiplication: true, minMultiplier: 1, maxMultiplier: 5, totalQuestions: 22 }),
         speed: 0.95,
         maxComets: 7,
         useFeedback: true,
       },
       {
         id: 'ch2-s2',
-        title: { fr: 'Escadre complète × (0–10)', en: 'Full Squadron × (0–10)' },
+        title: { fr: 'Flottille complète × (1–10)', en: 'Full Fleet × (1–10)' },
         missionBrief: {
           fr: 'Affronte les 10 tables de multiplication à cadence soutenue.',
           en: 'Face all 10 times tables at a brisk pace.',
         },
-        options: createMathOptions({ allowMultiplication: true, minMultiplier: 0, maxMultiplier: 10, totalQuestions: 26 }),
+        options: createMathOptions({ allowMultiplication: true, minMultiplier: 1, maxMultiplier: 10, totalQuestions: 26 }),
         speed: 1.02,
         maxComets: 8,
         useFeedback: true,
@@ -143,22 +143,22 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
     id: 'chapter-3',
     chapterNumber: 3,
     title: {
-      fr: 'Mission 3 — Nébuleuse des Quotients',
-      en: 'Mission 3 — Quotient Nebula',
+      fr: 'Chapitre 3 — Tableau des Quotients',
+      en: 'Chapter 3 — Quotient Chalkboard',
     },
     intro: {
-      fr: 'Dans la Nébuleuse des Quotients, les comètes se divisent en éclats exacts. Garde ton sang-froid !',
-      en: 'Inside the Quotient Nebula, comets split into exact divisors. Stay sharp!',
+      fr: 'Au tableau noir, les avions se partagent en parts exactes. Vise juste avec le compas-catapulte !',
+      en: 'At the chalkboard, planes split into exact shares. Aim true with the compass catapult!',
     },
     victoryText: {
-      fr: 'Nébuleuse cartographiée ! Tu maîtrises les quatre opérations de la flotte.',
-      en: 'Nebula charted! You have mastered all four fleet operations.',
+      fr: 'Tableau propre ! Tu maîtrises les quatre opérations de la classe.',
+      en: 'Chalkboard spotless! You have mastered all four classroom operations.',
     },
     accentColor: '#9333ea',
     stages: [
       {
         id: 'ch3-s1',
-        title: { fr: 'Balises ÷ (1–5)', en: 'Beacons ÷ (1–5)' },
+        title: { fr: 'Partages ÷ (1–5)', en: 'Shares ÷ (1–5)' },
         missionBrief: {
           fr: 'Divisions exactes par 1, 2, 3, 4 et 5.',
           en: 'Exact divisions by 1, 2, 3, 4, and 5.',
@@ -170,7 +170,7 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
       },
       {
         id: 'ch3-s2',
-        title: { fr: 'Pluie × et ÷', en: '× and ÷ Shower' },
+        title: { fr: 'Volée × et ÷', en: '× and ÷ Volley' },
         missionBrief: {
           fr: 'Multiplications et divisions entremêlées jusqu’à 10.',
           en: 'Interleaved multiplication and division up to 10.',
@@ -194,8 +194,8 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
         id: 'ch3-s3',
         title: { fr: 'Tempête des 4 Opérations', en: 'Four-Operation Storm' },
         missionBrief: {
-          fr: 'Tous les opérateurs réunis pour défendre les 4 bases.',
-          en: 'All four operators combined to defend the 4 bases.',
+          fr: 'Tous les opérateurs réunis pour défendre les 4 pupitres.',
+          en: 'All four operators combined to defend the 4 desks.',
         },
         options: createMathOptions({
           allowAddition: true,
@@ -224,16 +224,16 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
     id: 'chapter-4',
     chapterNumber: 4,
     title: {
-      fr: 'Mission 4 — Vide Zéro-Absolu',
-      en: 'Mission 4 — Sub-Zero Void',
+      fr: 'Chapitre 4 — Marge des Relatifs',
+      en: 'Chapter 4 — Negative Margin',
     },
     intro: {
-      fr: 'Les températures plongent sous zéro ! Les nombres négatifs et les inconnues cachées surgissent des ombres.',
-      en: 'Temperatures drop below zero! Negative integers and missing operands emerge from the void.',
+      fr: 'On passe sous zéro sur le thermomètre du labo ! Les nombres négatifs et les équations à trous décollent.',
+      en: 'Thermometers drop below zero in the classroom lab! Negative integers and missing-number planes take flight.',
     },
     victoryText: {
-      fr: 'Cap passé sous zéro ! Plus aucun signe négatif ne peut surprendre le QG.',
-      en: 'Sub-zero void conquered! No negative sign can catch HQ off guard.',
+      fr: 'Marge sécurisée ! Plus aucun signe moins ne fait trembler tes pupitres.',
+      en: 'Margin secured! No minus sign can rattle your desks.',
     },
     accentColor: '#dc2626',
     stages: [
@@ -260,7 +260,7 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
       },
       {
         id: 'ch4-s2',
-        title: { fr: 'Équations Cryptées (?)', en: 'Encrypted Equations (?)' },
+        title: { fr: 'Copies à Trous (?)', en: 'Fill-in-the-Blank (?)' },
         missionBrief: {
           fr: 'Trouve le nombre manquant dans des équations à trous.',
           en: 'Solve for the missing number in mid/front-unknown equations.',
@@ -284,7 +284,7 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
       },
       {
         id: 'ch4-s3',
-        title: { fr: 'Blocus des Signes', en: 'Sign Blockade' },
+        title: { fr: 'Contrôle des Signes', en: 'Sign Pop Quiz' },
         missionBrief: {
           fr: '4 opérations dans Z et termes manquants combinés.',
           en: 'All 4 operations in Z with missing terms combined.',
@@ -318,16 +318,16 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
     id: 'chapter-5',
     chapterNumber: 5,
     title: {
-      fr: 'Mission 5 — Citadelle Commando',
-      en: 'Mission 5 — Commando Citadel',
+      fr: 'Chapitre 5 — Grand Examen Final',
+      en: 'Chapter 5 — Final Exam Hall',
     },
     intro: {
-      fr: 'Assaut final sur la Citadelle Commando ! Priorités opératoires, parenthèses et vagues d’élite en approche.',
-      en: 'Final assault on the Commando Citadel! Order of operations, parentheses, and elite waves inbound.',
+      fr: 'Épreuve finale en salle d’examen ! Priorités opératoires, parenthèses et vagues rapides en approche.',
+      en: 'Final exam in the main hall! Order of operations, parentheses, and high-speed waves inbound.',
     },
     victoryText: {
-      fr: 'VICTOIRE TOTALE ! Tu es désormais Commandeur Suprême de Base-10 !',
-      en: 'TOTAL VICTORY! You are now Supreme Commander of Base-10!',
+      fr: 'MENTION TRÈS BIEN ! Tu es désormais Major de Base-10 !',
+      en: 'TOP HONORS! You are now Grand Valedictorian of Base-10!',
     },
     accentColor: '#18181b',
     stages: [
@@ -357,7 +357,7 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
       },
       {
         id: 'ch5-s2',
-        title: { fr: 'Garde d’Élite', en: 'Elite Guard' },
+        title: { fr: 'Sujet d’Élite', en: 'Honors Paper' },
         missionBrief: {
           fr: 'Priorités + divisions + nombres négatifs à haute vitesse.',
           en: 'Order of operations + divisions + negatives at high speed.',
@@ -387,10 +387,10 @@ export const CAMPAIGN_CHAPTERS: CampaignChapter[] = [
       },
       {
         id: 'ch5-s3',
-        title: { fr: 'Assaut Final de la Flotte', en: 'Final Fleet Assault' },
+        title: { fr: 'Copie Finale de la Classe', en: 'Final Classroom Trial' },
         missionBrief: {
-          fr: 'Le défi ultime de Base-10 : toutes opérations, tous formats, 40 comètes.',
-          en: 'The ultimate Base-10 trial: all operations, all formats, 40 comets.',
+          fr: 'Le défi ultime de Base-10 : toutes opérations, tous formats, 40 avions en papier.',
+          en: 'The ultimate Base-10 trial: all operations, all formats, 40 paper planes.',
         },
         options: createMathOptions({
           allowOrderOfOps: true,

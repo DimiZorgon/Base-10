@@ -16,7 +16,7 @@ export function ArcadeScreen({ onBack, onStartArcade, onOpenHallOfFame }: Arcade
 
   return (
     <div className="notebook-paper safe-area-shell min-h-dvh">
-      <div className="mx-auto flex max-w-5xl flex-col gap-4 px-2 py-4 sm:px-6 sm:py-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-2 py-4 sm:px-6 sm:py-6">
         <header className="neo-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <button type="button" onClick={onBack} className="neo-btn px-3 text-sm">

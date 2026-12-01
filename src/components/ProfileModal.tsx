@@ -39,7 +39,10 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
       <div className="space-y-4">
         <form onSubmit={handleCreate} className="flex gap-2">
           <input
+            id="new-profile-name"
+            name="newProfileName"
             type="text"
+            aria-label={t(locale, 'newProfilePlaceholder')}
             value={newName}
             maxLength={24}
             onChange={(e) => setNewName(e.target.value)}
@@ -84,7 +87,10 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
                       className="flex flex-1 gap-1.5"
                     >
                       <input
+                        id={`rename-profile-${profile.id}`}
+                        name="renameProfileName"
                         type="text"
+                        aria-label={t(locale, 'renameLabel')}
                         value={editValue}
                         maxLength={24}
                         onChange={(e) => setEditValue(e.target.value)}

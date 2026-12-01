@@ -11,20 +11,7 @@ import {
 
 const INK = '#18181b'
 
-const CONSTELLATION_STARS = [
-  { x: 130, y: 84, r: 2.5 },
-  { x: 182, y: 120, r: 2 },
-  { x: 245, y: 76, r: 3 },
-  { x: 310, y: 112, r: 2 },
-  { x: 640, y: 74, r: 2.5 },
-  { x: 705, y: 108, r: 3 },
-  { x: 765, y: 66, r: 2 },
-  { x: 830, y: 124, r: 2.5 },
-  { x: 465, y: 62, r: 2 },
-  { x: 525, y: 92, r: 2.5 },
-]
-
-function drawSketchBackground(ctx: CanvasRenderingContext2D): void {
+function drawClassroomNotebookBackground(ctx: CanvasRenderingContext2D): void {
   // Paper cream base
   ctx.fillStyle = '#faf7f0'
   ctx.fillRect(0, 0, PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)
@@ -40,7 +27,7 @@ function drawSketchBackground(ctx: CanvasRenderingContext2D): void {
   ctx.stroke()
 
   // Seyès major grid (96px)
-  ctx.strokeStyle = 'rgba(59, 130, 246, 0.16)'
+  ctx.strokeStyle = 'rgba(59, 130, 246, 0.15)'
   ctx.lineWidth = 1.2
   ctx.beginPath()
   for (let x = 96; x < PLAYFIELD_WIDTH; x += 96) {
@@ -54,55 +41,58 @@ function drawSketchBackground(ctx: CanvasRenderingContext2D): void {
   ctx.stroke()
 
   // Notebook red margin line
-  ctx.strokeStyle = 'rgba(220, 38, 38, 0.35)'
+  ctx.strokeStyle = 'rgba(220, 38, 38, 0.34)'
   ctx.lineWidth = 2
   ctx.beginPath()
   ctx.moveTo(58, 0)
   ctx.lineTo(58, GROUND_Y)
   ctx.stroke()
 
-  // Ink constellations & sketch Saturn
-  ctx.save()
-  ctx.strokeStyle = 'rgba(24, 24, 27, 0.16)'
-  ctx.setLineDash([4, 5])
-  ctx.lineWidth = 1.4
-  ctx.beginPath()
-  ctx.moveTo(130, 84)
-  ctx.lineTo(182, 120)
-  ctx.lineTo(245, 76)
-  ctx.lineTo(310, 112)
-  ctx.moveTo(640, 74)
-  ctx.lineTo(705, 108)
-  ctx.lineTo(765, 66)
-  ctx.lineTo(830, 124)
-  ctx.stroke()
-  ctx.setLineDash([])
-
-  for (const s of CONSTELLATION_STARS) {
-    ctx.fillStyle = 'rgba(24, 24, 27, 0.22)'
+  // Notebook spiral binder holes & rings along left edge
+  for (let y = 28; y < GROUND_Y - 12; y += 36) {
+    ctx.fillStyle = '#d4d4d8'
+    ctx.strokeStyle = 'rgba(24, 24, 27, 0.45)'
+    ctx.lineWidth = 1.4
     ctx.beginPath()
-    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2)
+    ctx.arc(22, y, 5, 0, Math.PI * 2)
     ctx.fill()
+    ctx.stroke()
+
+    ctx.strokeStyle = 'rgba(24, 24, 27, 0.55)'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.arc(11, y, 10, -Math.PI * 0.45, Math.PI * 0.45)
+    ctx.stroke()
   }
 
-  // Faint ringed planet doodle top-right
-  ctx.strokeStyle = 'rgba(24, 24, 27, 0.16)'
+  // Subtle geometry sketchbook doodles (set square + protractor)
+  ctx.save()
+  ctx.strokeStyle = 'rgba(24, 24, 27, 0.09)'
   ctx.lineWidth = 1.6
+  // Set square top-left
   ctx.beginPath()
-  ctx.arc(872, 86, 18, 0, Math.PI * 2)
+  ctx.moveTo(110, 56)
+  ctx.lineTo(186, 56)
+  ctx.lineTo(110, 128)
+  ctx.closePath()
   ctx.stroke()
+  // Protractor top-right
   ctx.beginPath()
-  ctx.ellipse(872, 86, 32, 8, -0.25, 0, Math.PI * 2)
+  ctx.arc(854, 96, 36, Math.PI, 0)
+  ctx.closePath()
   ctx.stroke()
   ctx.restore()
 }
 
-function drawGroundRuler(ctx: CanvasRenderingContext2D): void {
-  // Wooden/cream ruler floor
-  ctx.fillStyle = '#fde68a'
+function drawClassroomFloorAndRuler(ctx: CanvasRenderingContext2D): void {
+  // Warm wood floor strip
+  ctx.fillStyle = '#e7c68a'
   ctx.fillRect(0, GROUND_Y, PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT - GROUND_Y)
 
-  // Bold ink top border
+  // Graduated school ruler rim along ground line
+  ctx.fillStyle = '#fde68a'
+  ctx.fillRect(0, GROUND_Y, PLAYFIELD_WIDTH, 22)
+
   ctx.strokeStyle = INK
   ctx.lineWidth = 3
   ctx.beginPath()
@@ -110,212 +100,382 @@ function drawGroundRuler(ctx: CanvasRenderingContext2D): void {
   ctx.lineTo(PLAYFIELD_WIDTH, GROUND_Y)
   ctx.stroke()
 
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(0, GROUND_Y + 22)
+  ctx.lineTo(PLAYFIELD_WIDTH, GROUND_Y + 22)
+  ctx.stroke()
+
   // Ruler graduation ticks
   ctx.strokeStyle = INK
   ctx.fillStyle = INK
-  ctx.font = '700 11px "JetBrains Mono", monospace'
+  ctx.font = '700 10px "JetBrains Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
   for (let x = 20, step = 0; x <= PLAYFIELD_WIDTH - 20; x += 20, step++) {
     const isMajor = step % 4 === 0
-    const tickH = isMajor ? 16 : 9
-    ctx.lineWidth = isMajor ? 2 : 1.2
+    const tickH = isMajor ? 14 : 7
+    ctx.lineWidth = isMajor ? 1.8 : 1.1
     ctx.beginPath()
     ctx.moveTo(x, GROUND_Y)
     ctx.lineTo(x, GROUND_Y + tickH)
     ctx.stroke()
     if (isMajor) {
-      ctx.fillText(String(step / 4), x, GROUND_Y + 20)
+      ctx.fillText(String(step / 4), x, GROUND_Y + 26)
     }
   }
 }
 
-function drawBaseStation(ctx: CanvasRenderingContext2D, base: BaseStation): void {
+function drawStudentDesk(ctx: CanvasRenderingContext2D, base: BaseStation): void {
   ctx.save()
   ctx.translate(base.x, base.y)
 
   if (base.state === 'destroyed') {
-    // Sketch rubble
-    ctx.fillStyle = '#d4d4d8'
+    // Collapsed wooden desk planks & scattered sheets
+    ctx.fillStyle = '#b45309'
     ctx.strokeStyle = INK
-    ctx.lineWidth = 2.5
+    ctx.lineWidth = 2.4
+    ctx.save()
+    ctx.translate(-12, 0)
+    ctx.rotate(-0.18)
+    ctx.fillRect(-26, -6, 46, 10)
+    ctx.strokeRect(-26, -6, 46, 10)
+    ctx.restore()
+
+    ctx.fillStyle = '#f59e0b'
+    ctx.save()
+    ctx.translate(14, 1)
+    ctx.rotate(0.22)
+    ctx.fillRect(-22, -6, 44, 10)
+    ctx.strokeRect(-22, -6, 44, 10)
+    ctx.restore()
+
+    // Loose crumpled page
+    ctx.fillStyle = '#fffdf8'
     ctx.beginPath()
-    ctx.moveTo(-36, 6)
-    ctx.lineTo(-22, -10)
-    ctx.lineTo(-4, -2)
-    ctx.lineTo(12, -14)
-    ctx.lineTo(36, 6)
-    ctx.closePath()
+    ctx.arc(0, -10, 9, 0, Math.PI * 2)
     ctx.fill()
     ctx.stroke()
     ctx.restore()
     return
   }
 
-  // Hard comic shadow
+  // Desk floor shadow
+  ctx.fillStyle = 'rgba(24, 24, 27, 0.2)'
+  ctx.beginPath()
+  ctx.ellipse(3, 8, 44, 7, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Steel desk legs
+  ctx.fillStyle = '#71717a'
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 2.4
+  ctx.fillRect(-34, -14, 8, 22)
+  ctx.strokeRect(-34, -14, 8, 22)
+  ctx.fillRect(26, -14, 8, 22)
+  ctx.strokeRect(26, -14, 8, 22)
+
+  // Under-desk book shelf
+  ctx.fillStyle = '#92400e'
+  ctx.fillRect(-30, -16, 60, 7)
+  ctx.strokeRect(-30, -16, 60, 7)
+
+  // Perspective wooden desktop
+  const topColor =
+    base.hitFlash > 0 ? '#fecaca' : base.repairGlow > 0 ? '#bbf7d0' : '#f59e0b'
   ctx.fillStyle = INK
   ctx.beginPath()
-  ctx.roundRect(-38 + 4, -30 + 4, 76, 36, [28, 28, 6, 6])
+  ctx.moveTo(-42 + 3, -34 + 3)
+  ctx.lineTo(42 + 3, -34 + 3)
+  ctx.lineTo(46 + 3, -18 + 3)
+  ctx.lineTo(-46 + 3, -18 + 3)
+  ctx.closePath()
   ctx.fill()
 
-  // Desk-igloo dome body
-  ctx.fillStyle = base.hitFlash > 0 ? '#fecaca' : base.repairGlow > 0 ? '#bbf7d0' : '#fffdf8'
+  ctx.fillStyle = topColor
   ctx.strokeStyle = INK
-  ctx.lineWidth = 2.8
+  ctx.lineWidth = 2.6
   ctx.beginPath()
-  ctx.roundRect(-38, -30, 76, 36, [28, 28, 6, 6])
+  ctx.moveTo(-42, -34)
+  ctx.lineTo(42, -34)
+  ctx.lineTo(46, -18)
+  ctx.lineTo(-46, -18)
+  ctx.closePath()
   ctx.fill()
   ctx.stroke()
 
-  // Igloo window / desk band
-  ctx.fillStyle = base.state === 'shielded' ? '#2563eb' : '#f97316'
+  // Front wooden edge
+  ctx.fillStyle = '#d97706'
+  ctx.fillRect(-46, -18, 92, 6)
+  ctx.strokeRect(-46, -18, 92, 6)
+
+  // Open student notebook on desk
+  ctx.fillStyle = '#fffdf8'
   ctx.strokeStyle = INK
-  ctx.lineWidth = 2
+  ctx.lineWidth = 1.8
   ctx.beginPath()
-  ctx.roundRect(-16, -18, 32, 14, 6)
+  ctx.roundRect(-24, -32, 32, 12, 2)
   ctx.fill()
   ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(-8, -32)
+  ctx.lineTo(-8, -20)
+  ctx.stroke()
+
+  // Colored pencil case ("trousse")
+  ctx.save()
+  if (base.state === 'unshielded') {
+    ctx.translate(20, -27)
+    ctx.rotate(0.24)
+  } else {
+    ctx.translate(20, -28)
+  }
+  ctx.fillStyle = base.state === 'shielded' ? '#2563eb' : '#ef4444'
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.roundRect(-11, -5, 22, 9, 4)
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
 
   // Cracks when unshielded
   if (base.state === 'unshielded') {
     ctx.strokeStyle = '#dc2626'
-    ctx.lineWidth = 2
+    ctx.lineWidth = 2.2
     ctx.beginPath()
-    ctx.moveTo(-26, -24)
-    ctx.lineTo(-18, -14)
-    ctx.lineTo(-24, -6)
-    ctx.moveTo(22, -22)
-    ctx.lineTo(16, -10)
+    ctx.moveTo(-30, -32)
+    ctx.lineTo(-22, -25)
+    ctx.lineTo(-28, -20)
+    ctx.moveTo(32, -31)
+    ctx.lineTo(24, -22)
     ctx.stroke()
   }
 
-  // Chalk shield arc when shielded
+  // Glowing chalk bubble shield when shielded
   if (base.state === 'shielded') {
+    ctx.save()
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.13)'
+    ctx.beginPath()
+    ctx.arc(0, -10, 52, Math.PI * 1.06, Math.PI * -0.06)
+    ctx.closePath()
+    ctx.fill()
+
     ctx.strokeStyle = '#2563eb'
     ctx.lineWidth = 3
-    ctx.setLineDash([7, 5])
+    ctx.setLineDash([8, 5])
     ctx.beginPath()
-    ctx.arc(0, -4, 48, Math.PI * 1.08, Math.PI * -0.08)
+    ctx.arc(0, -10, 52, Math.PI * 1.06, Math.PI * -0.06)
     ctx.stroke()
     ctx.setLineDash([])
+
+    // Crisp comic shine arc
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'
+    ctx.lineWidth = 2.6
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(0, -10, 44, Math.PI * 1.18, Math.PI * 1.38)
+    ctx.stroke()
+    ctx.restore()
   }
 
   ctx.restore()
 }
 
-function drawCannon(ctx: CanvasRenderingContext2D, angle: number): void {
+function drawChalkTower(ctx: CanvasRenderingContext2D, sim: CometSimulation): void {
+  // Subtle aiming guide toward the lowest active paper plane
+  if (sim.comets.length > 0) {
+    const lowest = sim.comets.reduce((best, cur) => (cur.y > best.y ? cur : best), sim.comets[0])
+    ctx.save()
+    ctx.strokeStyle = 'rgba(37, 99, 235, 0.25)'
+    ctx.lineWidth = 1.8
+    ctx.setLineDash([5, 6])
+    ctx.beginPath()
+    ctx.moveTo(CANNON_X, CANNON_Y - 12)
+    ctx.lineTo(lowest.x, lowest.y)
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.restore()
+  }
+
   ctx.save()
   ctx.translate(CANNON_X, CANNON_Y)
 
-  // Turret shadow + barrel
+  const recoilOffset = sim.cannonRecoil * 10
+
+  // Rotating chalk-launcher barrel
   ctx.save()
-  ctx.rotate(angle)
+  ctx.translate(0, -10)
+  ctx.rotate(sim.cannonAngle)
+  ctx.translate(-recoilOffset, 0)
+
+  // Shadow
   ctx.fillStyle = INK
-  ctx.fillRect(0 + 3, -8 + 3, 44, 16)
+  ctx.beginPath()
+  ctx.roundRect(0 + 3, -10 + 3, 50, 20, 5)
+  ctx.fill()
+
+  // Main barrel body (yellow pencil/compass style)
   ctx.fillStyle = '#facc15'
   ctx.strokeStyle = INK
   ctx.lineWidth = 2.8
   ctx.beginPath()
-  ctx.roundRect(0, -8, 44, 16, 4)
+  ctx.roundRect(0, -10, 50, 20, 5)
   ctx.fill()
   ctx.stroke()
+
+  // White chalk tip at muzzle
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.roundRect(38, -8, 12, 16, [0, 4, 4, 0])
+  ctx.fill()
+  ctx.stroke()
+
+  // Center stripe
+  ctx.fillStyle = '#ea580c'
+  ctx.fillRect(12, -3, 22, 6)
   ctx.restore()
 
-  // Base pedestal
+  // Wooden/brass compass base pedestal
   ctx.fillStyle = INK
   ctx.beginPath()
-  ctx.arc(3, -1, 24, Math.PI, 0)
+  ctx.arc(3, 1, 28, Math.PI, 0)
   ctx.fill()
 
   ctx.fillStyle = '#2563eb'
   ctx.strokeStyle = INK
   ctx.lineWidth = 3
   ctx.beginPath()
-  ctx.arc(0, -4, 24, Math.PI, 0)
+  ctx.arc(0, -2, 28, Math.PI, 0)
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
 
-  // Compass hinge rivet
+  // Compass hinge nut
   ctx.fillStyle = '#fffdf8'
   ctx.beginPath()
-  ctx.arc(0, -12, 6, 0, Math.PI * 2)
+  ctx.arc(0, -12, 8, 0, Math.PI * 2)
   ctx.fill()
   ctx.stroke()
+  ctx.fillStyle = INK
+  ctx.beginPath()
+  ctx.arc(0, -12, 3, 0, Math.PI * 2)
+  ctx.fill()
 
   ctx.restore()
 }
 
-function drawComet(ctx: CanvasRenderingContext2D, comet: CometEntity): void {
+function drawPaperPlane(ctx: CanvasRenderingContext2D, comet: CometEntity): void {
+  const flightAngle = Math.atan2(comet.vy, comet.vx)
+  const isBonus = comet.question.isBonus
+
   ctx.save()
   ctx.translate(comet.x, comet.y)
 
-  // Hatched comic flame tail pointing along tailAngle
-  const tailLen = comet.question.isBonus ? 52 : 42
-  const tx = Math.cos(comet.tailAngle) * tailLen
-  const ty = Math.sin(comet.tailAngle) * tailLen
-  const perpX = -Math.sin(comet.tailAngle) * 14
-  const perpY = Math.cos(comet.tailAngle) * 14
-
-  ctx.fillStyle = comet.question.isBonus ? '#fde047' : '#fed7aa'
-  ctx.strokeStyle = INK
+  // Dashed paper-flight trail behind the plane
+  ctx.save()
+  ctx.strokeStyle = isBonus ? '#ca8a04' : 'rgba(24, 24, 27, 0.35)'
   ctx.lineWidth = 2
+  ctx.setLineDash([4, 5])
   ctx.beginPath()
-  ctx.moveTo(perpX * 0.7, perpY * 0.7)
-  ctx.lineTo(tx, ty)
-  ctx.lineTo(-perpX * 0.7, -perpY * 0.7)
+  ctx.moveTo(0, 0)
+  ctx.lineTo(Math.cos(comet.tailAngle) * 46, Math.sin(comet.tailAngle) * 46)
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.restore()
+
+  // 3D folded origami paper plane oriented along flightAngle
+  ctx.save()
+  ctx.rotate(flightAngle)
+
+  // Drop shadow
+  ctx.fillStyle = 'rgba(24, 24, 27, 0.25)'
+  ctx.beginPath()
+  ctx.moveTo(26, 4)
+  ctx.lineTo(-18, -16)
+  ctx.lineTo(-11, 4)
+  ctx.lineTo(-18, 22)
+  ctx.closePath()
+  ctx.fill()
+
+  // Upper wing (white or golden paper)
+  ctx.fillStyle = isBonus ? '#fef08a' : '#ffffff'
+  ctx.strokeStyle = isBonus ? '#ca8a04' : INK
+  ctx.lineWidth = 2.4
+  ctx.beginPath()
+  ctx.moveTo(24, 0)
+  ctx.lineTo(-20, -18)
+  ctx.lineTo(-12, 0)
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
 
-  // Capsule width adapted to prompt length
-  const textLen = comet.question.prompt.length
-  const boxW = Math.max(82, textLen * 13 + 26)
-  const boxH = 42
+  // Lower shaded wing
+  ctx.fillStyle = isBonus ? '#fde047' : '#e2e8f0'
+  ctx.beginPath()
+  ctx.moveTo(24, 0)
+  ctx.lineTo(-12, 0)
+  ctx.lineTo(-20, 18)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
 
-  // Bonus crown/star badge
-  if (comet.question.isBonus) {
+  // Center fold crease & colored operation stripe
+  ctx.fillStyle = comet.accent
+  ctx.beginPath()
+  ctx.moveTo(20, 0)
+  ctx.lineTo(-10, -4)
+  ctx.lineTo(-10, 4)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+
+  // Bonus golden star badge above plane
+  if (isBonus) {
     ctx.fillStyle = '#facc15'
     ctx.strokeStyle = INK
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.arc(0, -boxH / 2 - 6, 9, 0, Math.PI * 2)
+    ctx.arc(0, -40, 9, 0, Math.PI * 2)
     ctx.fill()
     ctx.stroke()
     ctx.fillStyle = INK
     ctx.font = '800 11px "JetBrains Mono", monospace'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('★', 0, -boxH / 2 - 5)
+    ctx.fillText('★', 0, -39)
   }
 
-  // Hard shadow
+  // Upright crisp equation badge centered over/under the paper plane
+  const textLen = comet.question.prompt.length
+  const boxW = Math.max(82, textLen * 12.5 + 26)
+  const boxH = 34
+  const badgeY = -18
+
   ctx.fillStyle = INK
   ctx.beginPath()
-  ctx.roundRect(-boxW / 2 + 3, -boxH / 2 + 3, boxW, boxH, 12)
+  ctx.roundRect(-boxW / 2 + 3, badgeY - boxH / 2 + 3, boxW, boxH, 10)
   ctx.fill()
 
-  // Comet badge body
-  ctx.fillStyle = comet.color
-  ctx.strokeStyle = comet.question.isBonus ? '#ca8a04' : INK
-  ctx.lineWidth = comet.question.isBonus ? 3 : 2.5
+  ctx.fillStyle = isBonus ? '#fef9c3' : comet.color
+  ctx.strokeStyle = isBonus ? '#ca8a04' : INK
+  ctx.lineWidth = 2.4
   ctx.beginPath()
-  ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 12)
+  ctx.roundRect(-boxW / 2, badgeY - boxH / 2, boxW, boxH, 10)
   ctx.fill()
   ctx.stroke()
 
-  // Left operation accent stripe
+  // Operation color tab
   ctx.fillStyle = comet.accent
   ctx.beginPath()
-  ctx.roundRect(-boxW / 2 + 2, -boxH / 2 + 2, 8, boxH - 4, [10, 0, 0, 10])
+  ctx.roundRect(-boxW / 2 + 2, badgeY - boxH / 2 + 2, 7, boxH - 4, [8, 0, 0, 8])
   ctx.fill()
 
-  // Equation text
   ctx.fillStyle = INK
   ctx.font = '800 18px "JetBrains Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(comet.question.prompt, 3, 1)
+  ctx.fillText(comet.question.prompt, 3, badgeY + 1)
 
   ctx.restore()
 }
@@ -334,10 +494,10 @@ export function renderCometSimulation(
     ctx.translate(ox, oy)
   }
 
-  drawSketchBackground(ctx)
-  drawGroundRuler(ctx)
+  drawClassroomNotebookBackground(ctx)
+  drawClassroomFloorAndRuler(ctx)
 
-  // Laser beams behind comets
+  // Chalk laser beams
   for (const laser of sim.lasers) {
     const alpha = Math.max(0, laser.ttl / laser.maxTtl)
     ctx.save()
@@ -360,28 +520,27 @@ export function renderCometSimulation(
   }
 
   for (const base of sim.bases) {
-    drawBaseStation(ctx, base)
+    drawStudentDesk(ctx, base)
   }
 
-  drawCannon(ctx, sim.cannonAngle)
+  drawChalkTower(ctx, sim)
 
   for (const comet of sim.comets) {
-    drawComet(ctx, comet)
+    drawPaperPlane(ctx, comet)
   }
 
-  // Repair cloud
+  // Repair cloud dropping pink/blue school erasers
   if (sim.repairCloud) {
     const c = sim.repairCloud
     ctx.save()
     ctx.translate(c.x, c.y)
     if (c.phase === 'raining') {
-      ctx.strokeStyle = '#16a34a'
-      ctx.lineWidth = 2.5
       for (let i = -2; i <= 2; i++) {
-        ctx.beginPath()
-        ctx.moveTo(i * 12, 24)
-        ctx.lineTo(i * 12 - 4, 48)
-        ctx.stroke()
+        ctx.fillStyle = i % 2 === 0 ? '#f472b6' : '#60a5fa'
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1.4
+        ctx.fillRect(i * 12 - 3, 28 + (Math.abs(i) % 2) * 8, 7, 10)
+        ctx.strokeRect(i * 12 - 3, 28 + (Math.abs(i) % 2) * 8, 7, 10)
       }
     }
     ctx.fillStyle = '#fffdf8'
@@ -401,7 +560,7 @@ export function renderCometSimulation(
     ctx.restore()
   }
 
-  // Particles
+  // Paper confetti particles
   for (const p of sim.particles) {
     ctx.save()
     ctx.globalAlpha = Math.max(0, p.ttl / p.maxTtl)

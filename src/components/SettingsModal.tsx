@@ -115,6 +115,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
         <label className="neo-card-sm flex cursor-pointer items-center justify-between gap-3 bg-white p-3">
           <span className="font-bold">{t(locale, 'adaptiveDefaultLabel')}</span>
           <input
+            id="adaptive-speed-default"
+            name="adaptiveSpeedDefault"
             type="checkbox"
             checked={adaptiveSpeedDefault}
             onChange={(e) => setAdaptiveSpeedDefault(e.target.checked)}
@@ -136,6 +138,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             <span>{t(locale, 'importSave')}</span>
           </button>
           <input
+            id="import-save-file"
+            name="importSaveFile"
             ref={fileInputRef}
             type="file"
             accept="application/json,.json"

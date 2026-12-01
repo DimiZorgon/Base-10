@@ -11,15 +11,22 @@ function makeRng(seed = 42) {
 }
 
 describe('mathcards', () => {
-  it('generates 52 academy lessons with valid non-negative results when allowNegatives is false', () => {
+  it('generates 52 academy lessons with valid non-negative results and no zeros in arithmetic', () => {
     expect(LESSONS).toHaveLength(52)
     const rng = makeRng(101)
     for (const lesson of LESSONS) {
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 12; i++) {
         const q = generateQuestion(lesson.options, `${lesson.id}-${i}`, false, rng)
         expect(Number.isInteger(q.answer)).toBe(true)
         if (!lesson.options.allowNegatives) {
           expect(q.answer).toBeGreaterThanOrEqual(0)
+        }
+        if (q.operation !== 'typing') {
+          expect(q.answer).not.toBe(0)
+          const tokens = q.prompt.match(/-?\d+/g) ?? []
+          for (const tok of tokens) {
+            expect(Number.parseInt(tok, 10)).not.toBe(0)
+          }
         }
       }
     }

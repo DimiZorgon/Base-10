@@ -7,7 +7,7 @@ import {
 
 const INK = '#18181b'
 
-function drawNotebookSpace(ctx: CanvasRenderingContext2D): void {
+function drawNotebookClassroom(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#faf7f0'
   ctx.fillRect(0, 0, FACTOR_WIDTH, FACTOR_HEIGHT)
 
@@ -36,9 +36,17 @@ function drawNotebookSpace(ctx: CanvasRenderingContext2D): void {
     ctx.lineTo(FACTOR_WIDTH, y)
   }
   ctx.stroke()
+
+  // Red notebook margin
+  ctx.strokeStyle = 'rgba(220, 38, 38, 0.3)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(56, 0)
+  ctx.lineTo(56, FACTOR_HEIGHT)
+  ctx.stroke()
 }
 
-function drawAsteroid(
+function drawCrumpledPaperBall(
   ctx: CanvasRenderingContext2D,
   ast: AsteroidEntity,
   isTargeted: boolean,
@@ -46,7 +54,7 @@ function drawAsteroid(
   ctx.save()
   ctx.translate(ast.x, ast.y)
 
-  // Shadow polygon
+  // Hard ink shadow
   ctx.save()
   ctx.translate(3, 3)
   ctx.rotate(ast.rotation)
@@ -62,7 +70,7 @@ function drawAsteroid(
   ctx.fill()
   ctx.restore()
 
-  // Main body polygon
+  // Crumpled paper body
   ctx.save()
   ctx.rotate(ast.rotation)
   ctx.fillStyle = isTargeted ? '#fef08a' : ast.color
@@ -78,20 +86,40 @@ function drawAsteroid(
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
+
+  // Crumple crease ink lines
+  ctx.strokeStyle = 'rgba(24, 24, 27, 0.3)'
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.moveTo(-ast.radius * 0.45, -ast.radius * 0.25)
+  ctx.lineTo(-ast.radius * 0.1, ast.radius * 0.1)
+  ctx.lineTo(ast.radius * 0.4, -ast.radius * 0.18)
+  ctx.moveTo(-ast.radius * 0.2, ast.radius * 0.42)
+  ctx.lineTo(ast.radius * 0.25, ast.radius * 0.22)
+  ctx.stroke()
   ctx.restore()
 
-  // Crisp upright label
+  // Upright readable number/fraction badge
+  ctx.fillStyle = '#fffdf8'
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.8
+  const label =
+    ast.value !== undefined ? String(ast.value) : `${ast.num ?? 1}/${ast.den ?? 1}`
+  const pillW = Math.max(36, label.length * 12 + 14)
+  ctx.beginPath()
+  ctx.roundRect(-pillW / 2, -14, pillW, 28, 8)
+  ctx.fill()
+  ctx.stroke()
+
   ctx.fillStyle = INK
   ctx.font = '800 17px "JetBrains Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  const label =
-    ast.value !== undefined ? String(ast.value) : `${ast.num ?? 1}/${ast.den ?? 1}`
   ctx.fillText(label, 0, 1)
 
   if (isTargeted) {
     ctx.strokeStyle = '#dc2626'
-    ctx.lineWidth = 2
+    ctx.lineWidth = 2.2
     ctx.setLineDash([5, 4])
     ctx.beginPath()
     ctx.arc(0, 0, ast.radius + 9, 0, Math.PI * 2)
@@ -114,13 +142,13 @@ export function renderFactoroidsSimulation(
     ctx.translate(Math.sin(sim.elapsed * 80) * mag, Math.cos(sim.elapsed * 85) * mag * 0.6)
   }
 
-  drawNotebookSpace(ctx)
+  drawNotebookClassroom(ctx)
 
   const targeted = sim.findTargetedAsteroid()
 
-  // Aiming guide ray from ship
+  // Aiming guide ray from player paper-compass plane
   ctx.save()
-  ctx.strokeStyle = targeted ? 'rgba(220, 38, 38, 0.45)' : 'rgba(24, 24, 27, 0.2)'
+  ctx.strokeStyle = targeted ? 'rgba(220, 38, 38, 0.48)' : 'rgba(24, 24, 27, 0.2)'
   ctx.lineWidth = 2
   ctx.setLineDash([6, 6])
   ctx.beginPath()
@@ -137,7 +165,7 @@ export function renderFactoroidsSimulation(
   ctx.setLineDash([])
   ctx.restore()
 
-  // Lasers
+  // Chalk lasers
   for (const laser of sim.lasers) {
     ctx.save()
     ctx.globalAlpha = Math.max(0, laser.ttl / laser.maxTtl)
@@ -156,12 +184,12 @@ export function renderFactoroidsSimulation(
     ctx.restore()
   }
 
-  // Asteroids
+  // Crumpled paper balls
   for (const ast of sim.asteroids) {
-    drawAsteroid(ctx, ast, targeted?.id === ast.id)
+    drawCrumpledPaperBall(ctx, ast, targeted?.id === ast.id)
   }
 
-  // Ship (compass triangle)
+  // Player origami compass-plane
   const blinkHidden =
     !reducedMotion && sim.ship.invulnTimer > 0 && Math.floor(sim.ship.invulnTimer * 6) % 2 === 1
   if (!blinkHidden) {
@@ -185,32 +213,43 @@ export function renderFactoroidsSimulation(
     // Shadow
     ctx.fillStyle = INK
     ctx.beginPath()
-    ctx.moveTo(22 + 3, 0 + 3)
-    ctx.lineTo(-14 + 3, -13 + 3)
-    ctx.lineTo(-8 + 3, 0 + 3)
-    ctx.lineTo(-14 + 3, 13 + 3)
+    ctx.moveTo(24 + 3, 0 + 3)
+    ctx.lineTo(-16 + 3, -15 + 3)
+    ctx.lineTo(-9 + 3, 0 + 3)
+    ctx.lineTo(-16 + 3, 15 + 3)
     ctx.closePath()
     ctx.fill()
 
-    // Body
-    ctx.fillStyle = '#2563eb'
+    // Upper wing
+    ctx.fillStyle = '#ffffff'
     ctx.strokeStyle = INK
     ctx.lineWidth = 2.6
     ctx.beginPath()
-    ctx.moveTo(22, 0)
-    ctx.lineTo(-14, -13)
-    ctx.lineTo(-8, 0)
-    ctx.lineTo(-14, 13)
+    ctx.moveTo(24, 0)
+    ctx.lineTo(-16, -15)
+    ctx.lineTo(-9, 0)
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
 
-    // Cockpit dot
-    ctx.fillStyle = '#facc15'
+    // Lower wing
+    ctx.fillStyle = '#dbeafe'
     ctx.beginPath()
-    ctx.arc(2, 0, 4.5, 0, Math.PI * 2)
+    ctx.moveTo(24, 0)
+    ctx.lineTo(-9, 0)
+    ctx.lineTo(-16, 15)
+    ctx.closePath()
     ctx.fill()
     ctx.stroke()
+
+    // Center stripe
+    ctx.fillStyle = '#2563eb'
+    ctx.beginPath()
+    ctx.moveTo(18, 0)
+    ctx.lineTo(-8, -3.5)
+    ctx.lineTo(-8, 3.5)
+    ctx.closePath()
+    ctx.fill()
 
     ctx.restore()
   }

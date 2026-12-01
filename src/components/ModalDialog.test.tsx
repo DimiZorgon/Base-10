@@ -21,4 +21,27 @@ describe('ModalDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  it('does not re-invoke onClose when open transitions from true to false', () => {
+    const onClose = vi.fn()
+    const { rerender } = render(
+      <ModalDialog open={true} title="Pause" closeLabel="Close pause" onClose={onClose}>
+        <button type="button" onClick={onClose}>
+          Resume
+        </button>
+      </ModalDialog>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <ModalDialog open={false} title="Pause" closeLabel="Close pause" onClose={onClose}>
+        <button type="button" onClick={onClose}>
+          Resume
+        </button>
+      </ModalDialog>,
+    )
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })

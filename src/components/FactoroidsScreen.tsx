@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Crosshair,
   Heart,
+  Keyboard,
   Pause,
   Play,
   RotateCcw,
@@ -33,6 +34,7 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
   const locale = useGameStore((s) => s.locale)
   const muted = useGameStore((s) => s.muted)
   const setMuted = useGameStore((s) => s.setMuted)
+  const numpadMode = useGameStore((s) => s.numpadMode)
   const profiles = useGameStore((s) => s.profiles)
   const activeProfileId = useGameStore((s) => s.activeProfileId)
   const recordFactoroidsScore = useGameStore((s) => s.recordFactoroidsScore)
@@ -44,6 +46,7 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
   const [inputValue, setInputValue] = useState('')
   const [inputShake, setInputShake] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [desktopNumpadOpen, setDesktopNumpadOpen] = useState(() => numpadMode !== 'hidden')
   const [endStats, setEndStats] = useState<FactoroidsStats | null>(null)
   const [hud, setHud] = useState({ score: 0, wave: 1, lives: 3, asteroids: 0 })
 
@@ -101,6 +104,13 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
       setTimeout(() => setInputShake(false), 260)
     }
   }, [inputValue])
+
+  const resumeGame = useCallback(() => {
+    const sim = simRef.current
+    if (!sim || sim.status === 'gameover') return
+    sim.setPaused(false)
+    setPaused(false)
+  }, [])
 
   const togglePause = useCallback(() => {
     const sim = simRef.current
@@ -240,7 +250,7 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
   if (!mode) {
     return (
       <div className="notebook-paper safe-area-shell min-h-dvh">
-        <div className="mx-auto flex max-w-4xl flex-col gap-5 px-2 py-4 sm:px-6 sm:py-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-2 py-4 sm:px-6 sm:py-6">
           <header className="neo-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div className="flex items-center gap-3">
               <button type="button" onClick={onBack} className="neo-btn px-3 text-sm">
@@ -313,48 +323,59 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
   }
 
   return (
-    <div className="notebook-paper safe-area-shell flex min-h-dvh flex-col gap-2 px-2 py-2 sm:px-4 sm:py-3">
-      {/* HUD */}
-      <header className="neo-card flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-        <div className="flex items-center gap-2">
+    <div className="notebook-paper safe-area-shell flex min-h-dvh flex-col gap-1.5 px-1.5 py-1.5 sm:gap-2.5 sm:px-4 sm:py-2.5">
+      {/* Slim single-row HUD on mobile, full HUD on PC */}
+      <header className="neo-card flex flex-nowrap items-center justify-between gap-1.5 px-2 py-1 sm:gap-2 sm:px-3 sm:py-2">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setMode(null)}
             aria-label={t(locale, 'quit')}
-            className="neo-btn px-2.5 py-1 text-xs"
+            className="neo-btn px-2 py-1 text-xs sm:px-2.5"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">{t(locale, 'back')}</span>
           </button>
-          <span className="font-display text-sm font-bold sm:text-base">
+          <span className="hidden truncate font-display text-sm font-bold md:inline sm:text-base">
             {mode === 'factors'
               ? t(locale, 'factoroidsFactorsTitle')
               : t(locale, 'factoroidsFractionsTitle')}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-extrabold sm:text-sm">
-          <span className="neo-card-sm bg-[#fef9c3] px-2.5 py-1">
-            {t(locale, 'scoreLabel')}: {hud.score}
+        <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto font-mono text-[11px] font-extrabold sm:gap-2 sm:text-sm">
+          <span className="neo-card-sm shrink-0 bg-[#fef9c3] px-1.5 py-0.5 sm:px-2.5 sm:py-1">
+            <span className="hidden sm:inline">{t(locale, 'scoreLabel')}: </span>
+            {hud.score}
           </span>
-          <span className="neo-card-sm bg-[#dbeafe] px-2.5 py-1">
-            {t(locale, 'waveLabel', { wave: hud.wave })}
+          <span className="neo-card-sm shrink-0 bg-[#dbeafe] px-1.5 py-0.5 sm:px-2.5 sm:py-1">
+            V{hud.wave}
           </span>
-          <span className="neo-card-sm flex items-center gap-1 bg-[#fee2e2] px-2.5 py-1">
-            <Heart className="h-3.5 w-3.5 fill-[#dc2626] text-[var(--ink)]" aria-hidden="true" />
+          <span className="neo-card-sm flex shrink-0 items-center gap-1 bg-[#fee2e2] px-1.5 py-0.5 sm:px-2.5 sm:py-1">
+            <Heart className="h-3 w-3 fill-[#dc2626] text-[var(--ink)] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             <span>{hud.lives}</span>
           </span>
-          <span className="neo-card-sm bg-white px-2.5 py-1">
-            {t(locale, 'asteroidsLabel')}: {hud.asteroids}
+          <span className="neo-card-sm shrink-0 bg-white px-1.5 py-0.5 sm:px-2.5 sm:py-1">
+            <span className="hidden sm:inline">{t(locale, 'asteroidsLabel')}: </span>
+            {hud.asteroids}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <button
+            type="button"
+            onClick={() => setDesktopNumpadOpen((v) => !v)}
+            aria-label={t(locale, 'toggleNumpad')}
+            className="neo-btn hidden px-2.5 py-1 text-xs lg:inline-flex"
+          >
+            <Keyboard className="h-4 w-4" aria-hidden="true" />
+            <span>{t(locale, desktopNumpadOpen ? 'hideNumpad' : 'showNumpad')}</span>
+          </button>
           <button
             type="button"
             onClick={() => setMuted(!muted)}
             aria-label={t(locale, muted ? 'soundOff' : 'soundOn')}
-            className="neo-btn px-2 py-1"
+            className="neo-btn px-1.5 py-1 sm:px-2"
           >
             {muted ? (
               <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -366,7 +387,7 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
             type="button"
             onClick={togglePause}
             aria-label={t(locale, paused ? 'resume' : 'pause')}
-            className="neo-btn bg-[#fef08a] px-2.5 py-1 text-xs"
+            className="neo-btn bg-[#fef08a] px-2 py-1 text-xs sm:px-2.5"
           >
             {paused ? (
               <Play className="h-4 w-4" aria-hidden="true" />
@@ -382,14 +403,38 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
       </p>
 
       {/* Canvas + Touch Pilot & Numpad */}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:justify-center">
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div className="neo-card w-full max-w-[960px] overflow-hidden bg-[#faf7f0] p-1">
-            <canvas ref={canvasRef} className="block aspect-[16/10] w-full rounded-lg" />
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row lg:items-center lg:justify-center lg:gap-4">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
+          <div className="neo-card flex w-full max-w-[1280px] items-center justify-center overflow-hidden bg-[#faf7f0] p-0.5 sm:p-1.5">
+            <canvas
+              ref={canvasRef}
+              className="block aspect-[16/10] max-h-[calc(100dvh-7.25rem)] w-full max-w-full rounded-lg object-contain"
+            />
+          </div>
+
+          <div
+            className={`neo-card mx-auto hidden w-full max-w-md items-center justify-between gap-2 bg-white px-4 py-1.5 ${
+              desktopNumpadOpen ? 'lg:hidden' : 'lg:flex'
+            }`}
+          >
+            <span className="font-mono text-sm font-bold text-[var(--muted)]">
+              {t(locale, 'typeAnswerPlaceholder')}
+            </span>
+            <span
+              className={`font-mono text-2xl font-extrabold ${
+                inputShake ? 'animate-comic-shake text-[var(--red)]' : ''
+              }`}
+            >
+              {inputValue || '—'}
+            </span>
           </div>
         </div>
 
-        <aside className="neo-card flex w-full shrink-0 flex-col gap-3 bg-white p-3 lg:w-72">
+        <aside
+          className={`neo-card flex w-full shrink-0 flex-col gap-2.5 bg-white p-2.5 sm:p-3 lg:w-72 ${
+            desktopNumpadOpen ? '' : 'lg:hidden'
+          }`}
+        >
           {/* Touch Flight Controls */}
           <div className="grid grid-cols-3 gap-2">
             <button
@@ -484,7 +529,7 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
       {/* Pause Modal */}
       <ModalDialog
         open={paused && endStats === null}
-        onClose={togglePause}
+        onClose={resumeGame}
         title={t(locale, 'gamePaused')}
         closeLabel={t(locale, 'resume')}
       >
@@ -500,7 +545,7 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{t(locale, 'replay')}</span>
           </button>
-          <button type="button" onClick={togglePause} className="neo-btn bg-[#4ade80] px-4 text-sm">
+          <button type="button" onClick={resumeGame} className="neo-btn bg-[#4ade80] px-4 text-sm">
             <Play className="h-4 w-4" aria-hidden="true" />
             <span>{t(locale, 'resume')}</span>
           </button>

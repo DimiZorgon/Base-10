@@ -123,6 +123,7 @@ export class CometSimulation {
   repairCloud: RepairCloud | null = null
 
   cannonAngle = -Math.PI / 2
+  cannonRecoil = 0
   score = 0
   wave = 1
   combo = 0
@@ -278,9 +279,9 @@ export class CometSimulation {
       this.bases.find((b) => b.state === 'destroyed') ??
       this.bases.find((b) => b.state === 'unshielded')
     if (!damaged) {
-      // All bases already shielded -> bonus callout & points
+      // All desks already shielded -> bonus callout & points
       this.score += 150
-      this.addCallout('SHIELD FULL +150!', CANNON_X, 160, '#ca8a04', 1.15)
+      this.addCallout('BOUCLIERS MAX +150!', CANNON_X, 160, '#ca8a04', 1.15)
       return
     }
     this.repairCloud = {
@@ -337,6 +338,7 @@ export class CometSimulation {
     const matchedIds = new Set(matches.map((m) => m.id))
     const lowest = matches.reduce((best, cur) => (cur.y > best.y ? cur : best), matches[0])
     this.cannonAngle = Math.atan2(lowest.y - CANNON_Y, lowest.x - CANNON_X)
+    this.cannonRecoil = 1
 
     this.combo += matches.length
     if (this.combo > this.bestCombo) this.bestCombo = this.combo
@@ -437,7 +439,7 @@ export class CometSimulation {
     } else {
       base.state = 'destroyed'
       this.emitAudio('baseDestroy')
-      this.addCallout('BASE KO!', base.x, base.y - 48, '#dc2626', 1.15)
+      this.addCallout('PUPITRE KO!', base.x, base.y - 48, '#dc2626', 1.15)
     }
   }
 
@@ -502,6 +504,15 @@ export class CometSimulation {
 
     if (this.screenShake > 0) {
       this.screenShake = Math.max(0, this.screenShake - dt)
+    }
+    if (this.cannonRecoil > 0) {
+      this.cannonRecoil = Math.max(0, this.cannonRecoil - dt * 5)
+    }
+    if (this.cannonRecoil <= 0.05 && this.comets.length > 0) {
+      const lowest = this.comets.reduce((best, cur) => (cur.y > best.y ? cur : best), this.comets[0])
+      const targetAngle = Math.atan2(lowest.y - CANNON_Y, lowest.x - CANNON_X)
+      const diff = targetAngle - this.cannonAngle
+      this.cannonAngle += diff * Math.min(1, dt * 6)
     }
 
     for (const base of this.bases) {

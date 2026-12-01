@@ -8,6 +8,21 @@ export function randInt(min: number, max: number, rng: RandomFn = Math.random): 
   return Math.floor(rng() * (hi - lo + 1)) + lo
 }
 
+export function randNonZeroInt(min: number, max: number, rng: RandomFn = Math.random): number {
+  const lo = Math.ceil(Math.min(min, max))
+  const hi = Math.floor(Math.max(min, max))
+  if (lo === 0 && hi === 0) return 1
+  if (lo > 0 || hi < 0) return randInt(lo, hi, rng)
+  if (lo === 0) return randInt(1, hi, rng)
+  if (hi === 0) return randInt(lo, -1, rng)
+
+  const negCount = -lo
+  const posCount = hi
+  const total = negCount + posCount
+  const idx = Math.floor(rng() * total) % total
+  return idx < negCount ? lo + idx : 1 + (idx - negCount)
+}
+
 export function pickRandom<T>(items: readonly T[], rng: RandomFn = Math.random): T {
   return items[Math.floor(rng() * items.length) % items.length]
 }
@@ -60,62 +75,63 @@ function generateOrderOfOpsQuestion(
   const minVal = options.allowNegatives ? Math.max(-10, options.minAddend) : 1
   const maxAdd = Math.min(20, Math.max(4, options.maxAddend))
   const maxMul = Math.min(10, Math.max(3, options.maxMultiplier))
-  const pattern = randInt(0, 4, rng)
 
-  if (pattern === 0) {
-    // a + b × c
-    const a = randInt(minVal, maxAdd, rng)
-    const b = randInt(options.allowNegatives ? -8 : 1, maxMul, rng)
-    const c = randInt(1, maxMul, rng)
-    return {
-      prompt: `${fmtNum(a)} + ${fmtNum(b)} × ${c} = ?`,
-      answer: a + b * c,
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const pattern = randInt(0, 4, rng)
+    let prompt = ''
+    let answer = 0
+
+    if (pattern === 0) {
+      const a = randNonZeroInt(minVal, maxAdd, rng)
+      const b = randNonZeroInt(options.allowNegatives ? -8 : 1, maxMul, rng)
+      const c = randNonZeroInt(1, maxMul, rng)
+      prompt = `${fmtNum(a)} + ${fmtNum(b)} × ${c} = ?`
+      answer = a + b * c
+    } else if (pattern === 1) {
+      const a = randNonZeroInt(minVal, Math.min(12, maxAdd), rng)
+      const b = randNonZeroInt(1, Math.min(12, maxAdd), rng)
+      const c = randNonZeroInt(2, Math.min(9, maxMul), rng)
+      if (a + b !== 0) {
+        prompt = `(${a} + ${b}) × ${c} = ?`
+        answer = (a + b) * c
+      }
+    } else if (pattern === 2) {
+      const a = randNonZeroInt(2, maxMul, rng)
+      const b = randNonZeroInt(2, maxMul, rng)
+      const prod = a * b
+      const maxC = options.allowNegatives ? Math.max(10, prod + 5) : Math.max(1, prod - 1)
+      const c = randNonZeroInt(1, maxC, rng)
+      prompt = `${a} × ${b} - ${c} = ?`
+      answer = prod - c
+    } else if (pattern === 3 && options.allowDivision) {
+      const d = randNonZeroInt(2, Math.max(2, Math.min(9, options.maxDivisor)), rng)
+      const q = randNonZeroInt(1, Math.max(2, Math.min(10, options.maxQuotient)), rng)
+      const c = randNonZeroInt(minVal, maxAdd, rng)
+      prompt = `${d * q} ÷ ${d} + ${fmtNum(c)} = ?`
+      answer = q + c
+    } else {
+      const b = randNonZeroInt(1, Math.min(10, maxAdd), rng)
+      const a = options.allowNegatives
+        ? randNonZeroInt(-8, 12, rng)
+        : randNonZeroInt(b + 1, b + 10, rng)
+      const c = randNonZeroInt(2, Math.min(9, maxMul), rng)
+      if (a !== b) {
+        prompt = `(${a} - ${b}) × ${c} = ?`
+        answer = (a - b) * c
+      }
+    }
+
+    if (prompt && answer !== 0 && (options.allowNegatives || answer > 0)) {
+      return { prompt, answer }
     }
   }
 
-  if (pattern === 1) {
-    // (a + b) × c
-    const a = randInt(minVal, Math.min(12, maxAdd), rng)
-    const b = randInt(1, Math.min(12, maxAdd), rng)
-    const c = randInt(2, Math.min(9, maxMul), rng)
-    return {
-      prompt: `(${a} + ${b}) × ${c} = ?`,
-      answer: (a + b) * c,
-    }
-  }
-
-  if (pattern === 2) {
-    // a × b - c
-    const a = randInt(2, maxMul, rng)
-    const b = randInt(2, maxMul, rng)
-    const maxC = options.allowNegatives ? Math.max(10, a * b + 5) : a * b
-    const c = randInt(1, Math.max(1, maxC), rng)
-    return {
-      prompt: `${a} × ${b} - ${c} = ?`,
-      answer: a * b - c,
-    }
-  }
-
-  if (pattern === 3 && options.allowDivision) {
-    // (d × q) ÷ d + c
-    const d = randInt(2, Math.max(2, Math.min(9, options.maxDivisor)), rng)
-    const q = randInt(1, Math.max(2, Math.min(10, options.maxQuotient)), rng)
-    const c = randInt(minVal, maxAdd, rng)
-    return {
-      prompt: `${d * q} ÷ ${d} + ${fmtNum(c)} = ?`,
-      answer: q + c,
-    }
-  }
-
-  // (a - b) × c (non-negative if !allowNegatives)
-  const b = randInt(1, Math.min(10, maxAdd), rng)
-  const a = options.allowNegatives
-    ? randInt(-8, 12, rng)
-    : randInt(b, b + 10, rng)
-  const c = randInt(2, Math.min(9, maxMul), rng)
+  const a = randNonZeroInt(1, maxAdd, rng)
+  const b = randNonZeroInt(1, maxMul, rng)
+  const c = randNonZeroInt(2, maxMul, rng)
   return {
-    prompt: `(${a} - ${b}) × ${c} = ?`,
-    answer: (a - b) * c,
+    prompt: `${a} + ${b} × ${c} = ?`,
+    answer: a + b * c,
   }
 }
 
@@ -157,9 +173,13 @@ export function generateQuestion(
   }
 
   if (op === 'add') {
-    const minA = options.allowNegatives ? options.minAddend : Math.max(0, options.minAddend)
-    const a = randInt(minA, options.maxAddend, rng)
-    const b = randInt(minA, options.maxAddend, rng)
+    const minA = options.allowNegatives ? options.minAddend : Math.max(1, options.minAddend)
+    const maxA = Math.max(1, options.maxAddend)
+    const a = randNonZeroInt(minA, maxA, rng)
+    let b = randNonZeroInt(minA, maxA, rng)
+    if (a + b === 0) {
+      b = b === maxA ? (b - 1 === 0 ? -1 : b - 1) : (b + 1 === 0 ? 1 : b + 1)
+    }
     const result = a + b
     const formatted = formatBinaryQuestion(a, '+', b, result, format)
     return {
@@ -173,14 +193,22 @@ export function generateQuestion(
   }
 
   if (op === 'sub') {
-    const minVal = options.allowNegatives
-      ? options.minSubtrahend
-      : Math.max(0, options.minSubtrahend)
-    let a = randInt(minVal, options.maxSubtrahend, rng)
-    let b = randInt(minVal, options.maxSubtrahend, rng)
-    if (!options.allowNegatives && a < b) {
-      ;[a, b] = [b, a]
+    const minVal = options.allowNegatives ? options.minSubtrahend : Math.max(1, options.minSubtrahend)
+    const maxVal = Math.max(minVal + 1, options.maxSubtrahend)
+    let a: number
+    let b: number
+
+    if (!options.allowNegatives) {
+      b = randNonZeroInt(minVal, maxVal - 1, rng)
+      a = randNonZeroInt(b + 1, maxVal, rng)
+    } else {
+      a = randNonZeroInt(minVal, maxVal, rng)
+      b = randNonZeroInt(minVal, maxVal, rng)
+      if (a === b) {
+        b = b === maxVal ? (b - 1 === 0 ? -1 : b - 1) : (b + 1 === 0 ? 1 : b + 1)
+      }
     }
+
     const result = a - b
     const formatted = formatBinaryQuestion(a, '-', b, result, format)
     return {
@@ -194,23 +222,11 @@ export function generateQuestion(
   }
 
   if (op === 'mul') {
-    const minM = options.allowNegatives
-      ? options.minMultiplier
-      : Math.max(0, options.minMultiplier)
-    const a = randInt(minM, options.maxMultiplier, rng)
-    const b = randInt(minM, Math.max(options.maxMultiplier, options.maxAddend), rng)
+    const minM = options.allowNegatives ? options.minMultiplier : Math.max(1, options.minMultiplier)
+    const maxM = Math.max(1, options.maxMultiplier)
+    const a = randNonZeroInt(minM, maxM, rng)
+    const b = randNonZeroInt(minM, Math.max(maxM, options.maxAddend), rng)
     const result = a * b
-    // Avoid 0 × ? = 0 ambiguity in missing formats
-    if (format !== 'answerLast' && (a === 0 || b === 0)) {
-      return {
-        id,
-        prompt: `${a} × ${b} = ?`,
-        answer: result,
-        operation: 'mul',
-        format: 'answerLast',
-        isBonus,
-      }
-    }
     const formatted = formatBinaryQuestion(a, '×', b, result, format)
     return {
       id,
@@ -222,24 +238,12 @@ export function generateQuestion(
     }
   }
 
-  // Division: dividend = divisor * quotient, divisor != 0
+  // Division: dividend = divisor * quotient, all strictly non-zero
   const minDiv = options.allowNegatives ? options.minDivisor : Math.max(1, options.minDivisor)
-  let divisor = randInt(minDiv, Math.max(1, options.maxDivisor), rng)
-  if (divisor === 0) divisor = 1
-  const minQ = options.allowNegatives ? options.minQuotient : Math.max(0, options.minQuotient)
-  const quotient = randInt(minQ, options.maxQuotient, rng)
+  const divisor = randNonZeroInt(minDiv, Math.max(1, options.maxDivisor), rng)
+  const minQ = options.allowNegatives ? options.minQuotient : Math.max(1, options.minQuotient)
+  const quotient = randNonZeroInt(minQ, Math.max(1, options.maxQuotient), rng)
   const dividend = divisor * quotient
-
-  if (format !== 'answerLast' && quotient === 0) {
-    return {
-      id,
-      prompt: `${dividend} ÷ ${fmtNum(divisor)} = ?`,
-      answer: quotient,
-      operation: 'div',
-      format: 'answerLast',
-      isBonus,
-    }
-  }
 
   const formatted = formatBinaryQuestion(dividend, '÷', divisor, quotient, format)
   return {

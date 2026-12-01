@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Keyboard,
   Pause,
   Play,
   RotateCcw,
@@ -161,6 +162,7 @@ export function CometGameScreen({
   const [inputValue, setInputValue] = useState('')
   const [inputShake, setInputShake] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [desktopNumpadOpen, setDesktopNumpadOpen] = useState(() => numpadMode !== 'hidden')
   const [endStats, setEndStats] = useState<CometGameStats | null>(null)
   const [hallName, setHallName] = useState(profile.name)
   const [hallSaved, setHallSaved] = useState(false)
@@ -227,6 +229,13 @@ export function CometGameScreen({
       setTimeout(() => setInputShake(false), 280)
     }
   }, [inputValue])
+
+  const resumeGame = useCallback(() => {
+    const sim = simRef.current
+    if (!sim || sim.status === 'won' || sim.status === 'lost') return
+    sim.setPaused(false)
+    setPaused(false)
+  }, [])
 
   const togglePause = useCallback(() => {
     const sim = simRef.current
@@ -349,55 +358,69 @@ export function CometGameScreen({
     return () => cancelAnimationFrame(rafId)
   }, [recordCampaignStage, recordLessonResult, session])
 
-  const showNumpadOnDesktop = numpadMode === 'always' || numpadMode === 'auto'
   const showNumpad = numpadMode !== 'hidden'
 
   return (
-    <div className="notebook-paper safe-area-shell flex min-h-dvh flex-col gap-2 px-2 py-2 sm:px-4 sm:py-3">
-      {/* Compact HUD */}
-      <header className="neo-card flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-        <div className="flex items-center gap-2">
+    <div className="notebook-paper safe-area-shell flex min-h-dvh flex-col gap-1.5 px-1.5 py-1.5 sm:gap-2.5 sm:px-4 sm:py-2.5">
+      {/* Slim single-row HUD on mobile, full HUD on PC */}
+      <header className="neo-card flex flex-nowrap items-center justify-between gap-1.5 px-2 py-1 sm:gap-2 sm:px-3 sm:py-2">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={onExit}
             aria-label={t(locale, 'quit')}
-            className="neo-btn px-2.5 py-1 text-xs"
+            className="neo-btn px-2 py-1 text-xs sm:px-2.5"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">{t(locale, 'quit')}</span>
           </button>
-          <span className="font-display text-sm font-bold sm:text-base">{sessionTitle}</span>
+          <span className="hidden truncate font-display text-sm font-bold md:inline sm:text-base">
+            {sessionTitle}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-extrabold sm:text-sm">
-          <span className="neo-card-sm bg-[#fef9c3] px-2.5 py-1">
-            {t(locale, 'scoreLabel')}: {hud.score}
+        <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto font-mono text-[11px] font-extrabold sm:gap-2 sm:text-sm">
+          <span className="neo-card-sm shrink-0 bg-[#fef9c3] px-1.5 py-0.5 sm:px-2.5 sm:py-1">
+            <span className="hidden sm:inline">{t(locale, 'scoreLabel')}: </span>
+            {hud.score}
           </span>
-          <span className="neo-card-sm bg-[#dbeafe] px-2.5 py-1">
-            {t(locale, 'waveLabel', { wave: hud.wave })}
+          <span className="neo-card-sm shrink-0 bg-[#dbeafe] px-1.5 py-0.5 sm:px-2.5 sm:py-1">
+            V{hud.wave}
           </span>
           {hud.combo > 1 && (
-            <span className="neo-card-sm bg-[#ffedd5] px-2.5 py-1 text-[#ea580c]">
-              {t(locale, 'comboLabel')} ×{hud.combo}
+            <span className="neo-card-sm shrink-0 bg-[#ffedd5] px-1.5 py-0.5 text-[#ea580c] sm:px-2.5 sm:py-1">
+              ×{hud.combo}
             </span>
           )}
-          <span className="neo-card-sm flex items-center gap-1 bg-[#dcfce7] px-2.5 py-1">
-            <Shield className="h-3.5 w-3.5 text-[#16a34a]" aria-hidden="true" />
+          <span className="neo-card-sm flex shrink-0 items-center gap-1 bg-[#dcfce7] px-1.5 py-0.5 sm:px-2.5 sm:py-1">
+            <Shield className="h-3 w-3 text-[#16a34a] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             <span>{hud.basesRemaining}/4</span>
           </span>
           {hud.remaining !== null && (
-            <span className="neo-card-sm bg-white px-2.5 py-1">
-              {t(locale, 'remainingLabel')}: {hud.remaining}
+            <span className="neo-card-sm shrink-0 bg-white px-1.5 py-0.5 sm:px-2.5 sm:py-1">
+              <span className="hidden sm:inline">{t(locale, 'remainingLabel')}: </span>
+              {hud.remaining}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          {showNumpad && (
+            <button
+              type="button"
+              onClick={() => setDesktopNumpadOpen((v) => !v)}
+              aria-label={t(locale, 'toggleNumpad')}
+              className="neo-btn hidden px-2.5 py-1 text-xs lg:inline-flex"
+            >
+              <Keyboard className="h-4 w-4" aria-hidden="true" />
+              <span>{t(locale, desktopNumpadOpen ? 'hideNumpad' : 'showNumpad')}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setMuted(!muted)}
             aria-label={t(locale, muted ? 'soundOff' : 'soundOn')}
-            className="neo-btn px-2 py-1"
+            className="neo-btn px-1.5 py-1 sm:px-2"
           >
             {muted ? (
               <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -409,7 +432,7 @@ export function CometGameScreen({
             type="button"
             onClick={togglePause}
             aria-label={t(locale, paused ? 'resume' : 'pause')}
-            className="neo-btn bg-[#fef08a] px-2.5 py-1 text-xs"
+            className="neo-btn bg-[#fef08a] px-2 py-1 text-xs sm:px-2.5"
           >
             {paused ? (
               <Play className="h-4 w-4" aria-hidden="true" />
@@ -422,26 +445,45 @@ export function CometGameScreen({
       </header>
 
       {/* Main Playfield + Numpad */}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:justify-center">
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div className="neo-card w-full max-w-[960px] overflow-hidden bg-[#faf7f0] p-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row lg:items-center lg:justify-center lg:gap-4">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
+          <div className="neo-card flex w-full max-w-[1280px] items-center justify-center overflow-hidden bg-[#faf7f0] p-0.5 sm:p-1.5">
             <canvas
               ref={canvasRef}
-              className="block aspect-[16/10] w-full rounded-lg"
+              className="block aspect-[16/10] max-h-[calc(100dvh-6.25rem)] w-full max-w-full rounded-lg object-contain"
             />
+          </div>
+
+          {/* Compact answer readout bar when desktop numpad is hidden */}
+          <div
+            className={`neo-card mx-auto hidden w-full max-w-md items-center justify-between gap-2 bg-white px-4 py-1.5 ${
+              showNumpad && desktopNumpadOpen ? 'lg:hidden' : 'lg:flex'
+            }`}
+          >
+            <span className="font-mono text-sm font-bold text-[var(--muted)]">
+              {t(locale, 'typeAnswerPlaceholder')}
+            </span>
+            <span
+              className={`font-mono text-2xl font-extrabold ${
+                inputShake ? 'animate-comic-shake text-[var(--red)]' : ''
+              }`}
+            >
+              {inputValue || '—'}
+            </span>
           </div>
         </div>
 
         {showNumpad ? (
           <aside
-            className={`neo-card w-full shrink-0 bg-white p-3 lg:w-72 ${
-              showNumpadOnDesktop ? '' : 'lg:hidden'
+            className={`neo-card w-full shrink-0 bg-white p-2.5 sm:p-3 lg:w-72 ${
+              desktopNumpadOpen ? '' : 'lg:hidden'
             }`}
           >
             <Numpad
               value={inputValue}
               locale={locale}
               allowNegative={allowNegative}
+              compact
               shake={inputShake}
               onDigit={handleDigit}
               onToggleNegative={handleToggleNegative}
@@ -451,7 +493,7 @@ export function CometGameScreen({
             />
           </aside>
         ) : (
-          <div className="neo-card mx-auto flex w-full max-w-sm items-center justify-between gap-2 bg-white px-4 py-2">
+          <div className="neo-card mx-auto flex w-full max-w-sm items-center justify-between gap-2 bg-white px-4 py-2 lg:hidden">
             <span className="font-mono text-sm font-bold text-[var(--muted)]">
               {t(locale, 'typeAnswerPlaceholder')}
             </span>
@@ -469,7 +511,7 @@ export function CometGameScreen({
       {/* Pause Modal */}
       <ModalDialog
         open={paused && endStats === null}
-        onClose={togglePause}
+        onClose={resumeGame}
         title={t(locale, 'gamePaused')}
         closeLabel={t(locale, 'resume')}
       >
@@ -483,7 +525,7 @@ export function CometGameScreen({
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>{t(locale, 'replay')}</span>
             </button>
-            <button type="button" onClick={togglePause} className="neo-btn bg-[#4ade80] px-4 text-sm">
+            <button type="button" onClick={resumeGame} className="neo-btn bg-[#4ade80] px-4 text-sm">
               <Play className="h-4 w-4" aria-hidden="true" />
               <span>{t(locale, 'resume')}</span>
             </button>
@@ -579,9 +621,13 @@ export function CometGameScreen({
                   <Trophy className="h-4 w-4 text-[#ca8a04]" aria-hidden="true" />
                   <span>{t(locale, 'newHighScoreTitle')}</span>
                 </div>
-                <label className="block text-xs font-semibold">{t(locale, 'enterHallName')}</label>
+                <label htmlFor="hall-of-fame-name" className="block text-xs font-semibold">
+                  {t(locale, 'enterHallName')}
+                </label>
                 <div className="flex gap-2">
                   <input
+                    id="hall-of-fame-name"
+                    name="hallName"
                     type="text"
                     maxLength={24}
                     value={hallName}

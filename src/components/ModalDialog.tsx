@@ -19,6 +19,10 @@ export function ModalDialog({
   children,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const openRef = useRef(open)
+  const onCloseRef = useRef(onClose)
+  openRef.current = open
+  onCloseRef.current = onClose
   const titleId = useId()
 
   useEffect(() => {
@@ -44,7 +48,9 @@ export function ModalDialog({
 
     const handleClose = () => {
       dialog.returnValue = ''
-      onClose()
+      if (openRef.current) {
+        onCloseRef.current()
+      }
     }
 
     const handleCancel = (e: Event) => {
@@ -85,7 +91,7 @@ export function ModalDialog({
       dialog.removeEventListener('cancel', handleCancel)
       removeFallback?.()
     }
-  }, [lightDismiss, onClose])
+  }, [lightDismiss])
 
   return (
     <dialog
