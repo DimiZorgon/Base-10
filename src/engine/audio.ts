@@ -37,7 +37,7 @@ const SOUND_PROFILES: Record<AudioCue, SoundProfile> = {
   bounce: { frequency: 280, endFrequency: 340, duration: 0.08, waveform: 'sine', gain: 0.045 },
   win: { frequency: 523, endFrequency: 1046, duration: 0.42, waveform: 'sine', gain: 0.07 },
   lose: { frequency: 185, endFrequency: 82, duration: 0.45, waveform: 'triangle', gain: 0.07 },
-  click: { frequency: 520, duration: 0.04, waveform: 'sine', gain: 0.035 },
+  click: { frequency: 620, endFrequency: 480, duration: 0.028, waveform: 'sine', gain: 0.022 },
   levelUp: { frequency: 440, endFrequency: 880, duration: 0.3, waveform: 'triangle', gain: 0.065 },
 }
 

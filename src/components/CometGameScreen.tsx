@@ -485,6 +485,10 @@ export function CometGameScreen({
               allowNegative={allowNegative}
               compact
               shake={inputShake}
+              onKeyTap={() => {
+                void audioRef.current?.unlock()
+                audioRef.current?.play('click')
+              }}
               onDigit={handleDigit}
               onToggleNegative={handleToggleNegative}
               onBackspace={handleBackspace}

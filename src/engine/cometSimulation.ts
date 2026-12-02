@@ -124,6 +124,7 @@ export class CometSimulation {
 
   cannonAngle = -Math.PI / 2
   cannonRecoil = 0
+  repairChanceStep: 1 | 2 | 3 = 1
   score = 0
   wave = 1
   combo = 0
@@ -191,6 +192,12 @@ export class CometSimulation {
   get comboMultiplier(): number {
     if (this.combo <= 1) return 1
     return Math.min(3, 1 + Math.floor((this.combo - 1) / 2) * 0.25)
+  }
+
+  get repairChancePercent(): 33 | 66 | 100 {
+    if (this.repairChanceStep === 1) return 33
+    if (this.repairChanceStep === 2) return 66
+    return 100
   }
 
   setPaused(paused: boolean): void {
@@ -274,7 +281,7 @@ export class CometSimulation {
     })
   }
 
-  private triggerRepairCloud(): void {
+  private tryTriggerRepairCloud(): boolean {
     const damaged =
       this.bases.find((b) => b.state === 'destroyed') ??
       this.bases.find((b) => b.state === 'unshielded')
@@ -282,16 +289,25 @@ export class CometSimulation {
       // All desks already shielded -> bonus callout & points
       this.score += 150
       this.addCallout('BOUCLIERS MAX +150!', CANNON_X, 160, '#ca8a04', 1.15)
-      return
+      return false
     }
-    this.repairCloud = {
-      x: damaged.x < CANNON_X ? -60 : PLAYFIELD_WIDTH + 60,
-      y: 120,
-      targetBaseId: damaged.id,
-      phase: 'approaching',
-      timer: 0,
+
+    const chance = this.repairChanceStep === 3 ? 1 : this.repairChanceStep / 3
+    if (this.rng() < chance) {
+      this.repairChanceStep = 1
+      this.repairCloud = {
+        x: damaged.x < CANNON_X ? -60 : PLAYFIELD_WIDTH + 60,
+        y: 120,
+        targetBaseId: damaged.id,
+        phase: 'approaching',
+        timer: 0,
+      }
+      return true
     }
-    this.emitAudio('bonus')
+
+    this.repairChanceStep = this.repairChanceStep === 1 ? 2 : 3
+    this.addCallout(`PROCHAIN: ${this.repairChancePercent}%`, CANNON_X, 160, '#ca8a04', 1.05)
+    return false
   }
 
   private updateAdaptiveSpeed(interceptY: number): void {
@@ -377,8 +393,13 @@ export class CometSimulation {
       scoreGained += (matches.length - 1) * 75
       this.addCallout(`MULTI ×${matches.length}!`, lowest.x, lowest.y - 24, '#ea580c', 1.25)
       this.emitAudio('multiKill', this.combo)
+      if (bonusTriggered) {
+        this.emitAudio('bonus', this.combo)
+      }
     } else if (bonusTriggered) {
       this.addCallout('BONUS!', lowest.x, lowest.y - 24, '#ca8a04', 1.2)
+      this.emitAudio('bonus', this.combo)
+      this.emitAudio('explode', this.combo)
     } else {
       const labels = ['ZAP!', 'CRAC!', 'BOUM!']
       this.addCallout(pickRandom(labels, this.rng), lowest.x, lowest.y - 18, lowest.accent, 1)
@@ -390,7 +411,7 @@ export class CometSimulation {
     this.comets = this.comets.filter((c) => !matchedIds.has(c.id))
 
     if (bonusTriggered) {
-      this.triggerRepairCloud()
+      this.tryTriggerRepairCloud()
     }
 
     if (this.waveDestroyedCount >= this.questionsPerWave && this.config.allowSpeedup) {

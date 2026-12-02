@@ -526,6 +526,10 @@ export function FactoroidsScreen({ initialMode, onSelectMode, onBack }: Factoroi
             allowNegative={false}
             compact
             shake={inputShake}
+            onKeyTap={() => {
+              void audioRef.current?.unlock()
+              audioRef.current?.play('click')
+            }}
             onDigit={(d) => {
               void audioRef.current?.unlock()
               setInputValue((prev) => (prev.length >= 4 ? prev : `${prev}${d}`))

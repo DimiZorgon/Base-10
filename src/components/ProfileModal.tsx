@@ -37,7 +37,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
       closeLabel={t(locale, 'close')}
     >
       <div className="space-y-4">
-        <form onSubmit={handleCreate} className="flex gap-2">
+        <form onSubmit={handleCreate} className="flex flex-col gap-2 sm:flex-row">
           <input
             id="new-profile-name"
             name="newProfileName"
@@ -52,96 +52,112 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
           <button
             type="submit"
             disabled={!newName.trim()}
-            className="neo-btn bg-[#4ade80] px-3 text-sm"
+            className="neo-btn shrink-0 bg-[#4ade80] px-3 text-sm"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{t(locale, 'createProfile')}</span>
           </button>
         </form>
 
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {profiles.map((profile) => {
             const isActive = profile.id === activeProfileId
+            const isEditing = editingId === profile.id
             const totalStars = Object.values(profile.lessonStars).reduce((a, b) => a + b, 0)
             return (
               <li
                 key={profile.id}
-                className={`neo-card-sm flex flex-wrap items-center justify-between gap-2 p-3 ${
+                className={`neo-card-sm flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between ${
                   isActive ? 'bg-[#dbeafe]' : 'bg-white'
                 }`}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--ink)] text-white"
-                    style={{ backgroundColor: profile.avatarColor }}
+                {isEditing ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      renameProfile(profile.id, editValue)
+                      setEditingId(null)
+                    }}
+                    className="flex w-full flex-col gap-2 sm:flex-row sm:items-center"
                   >
-                    <User className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  {editingId === profile.id ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        renameProfile(profile.id, editValue)
-                        setEditingId(null)
-                      }}
-                      className="flex flex-1 gap-1.5"
-                    >
-                      <input
-                        id={`rename-profile-${profile.id}`}
-                        name="renameProfileName"
-                        type="text"
-                        aria-label={t(locale, 'renameLabel')}
-                        value={editValue}
-                        maxLength={24}
-                        onChange={(e) => setEditValue(e.target.value)}
-                        className="min-w-0 flex-1 rounded border-2 border-[var(--ink)] bg-white px-2 py-1 text-sm font-bold"
-                      />
-                      <button type="submit" className="neo-btn bg-[#4ade80] px-2 text-xs">
+                    <input
+                      id={`rename-profile-${profile.id}`}
+                      name="renameProfileName"
+                      type="text"
+                      aria-label={t(locale, 'renameLabel')}
+                      value={editValue}
+                      maxLength={24}
+                      onChange={(e) => setEditValue(e.target.value)}
+                      className="min-w-0 flex-1 rounded-lg border-2 border-[var(--ink)] bg-white px-3 py-2 text-sm font-bold"
+                    />
+                    <div className="flex shrink-0 items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="neo-btn px-3 text-xs"
+                      >
+                        {t(locale, 'cancel')}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={!editValue.trim()}
+                        className="neo-btn bg-[#4ade80] px-3 text-xs"
+                      >
                         {t(locale, 'save')}
                       </button>
-                    </form>
-                  ) : (
-                    <div className="min-w-0">
-                      <div className="truncate font-bold text-[var(--ink)]">{profile.name}</div>
-                      <div className="font-mono text-xs text-[var(--muted)]">
-                        ★ {totalStars} · {profile.campaignCompletedStages.length}/15
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--ink)] text-white"
+                        style={{ backgroundColor: profile.avatarColor }}
+                      >
+                        <User className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-[var(--ink)]">{profile.name}</div>
+                        <div className="font-mono text-xs text-[var(--muted)]">
+                          ★ {totalStars} · {profile.campaignCompletedStages.length}/15
+                        </div>
                       </div>
                     </div>
-                  )}
-                </div>
 
-                <div className="flex items-center gap-1.5">
-                  {!isActive && (
-                    <button
-                      type="button"
-                      onClick={() => selectProfile(profile.id)}
-                      className="neo-btn bg-[#fef08a] px-2.5 text-xs"
-                    >
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t(locale, 'confirm')}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingId(profile.id)
-                      setEditValue(profile.name)
-                    }}
-                    className="neo-btn px-2.5 text-xs"
-                  >
-                    {t(locale, 'renameLabel')}
-                  </button>
-                  {profiles.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => deleteProfile(profile.id)}
-                      aria-label={t(locale, 'deleteLabel')}
-                      className="neo-btn bg-[#fee2e2] px-2 text-xs"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {!isActive && (
+                        <button
+                          type="button"
+                          onClick={() => selectProfile(profile.id)}
+                          className="neo-btn bg-[#fef08a] px-2.5 text-xs"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t(locale, 'confirm')}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(profile.id)
+                          setEditValue(profile.name)
+                        }}
+                        className="neo-btn px-2.5 text-xs"
+                      >
+                        {t(locale, 'renameLabel')}
+                      </button>
+                      {profiles.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => deleteProfile(profile.id)}
+                          aria-label={t(locale, 'deleteLabel')}
+                          className="neo-btn bg-[#fee2e2] px-2 text-xs"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </li>
             )
           })}

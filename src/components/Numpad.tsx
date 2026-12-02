@@ -8,6 +8,7 @@ export interface NumpadProps {
   allowNegative: boolean
   shake?: boolean
   compact?: boolean
+  onKeyTap?: () => void
   onDigit: (digit: string) => void
   onToggleNegative: () => void
   onBackspace: () => void
@@ -23,12 +24,18 @@ export function Numpad({
   allowNegative,
   shake = false,
   compact = false,
+  onKeyTap,
   onDigit,
   onToggleNegative,
   onBackspace,
   onClear,
   onSubmit,
 }: NumpadProps) {
+  const pressDigit = (d: string) => {
+    onKeyTap?.()
+    onDigit(d)
+  }
+
   return (
     <div className={`numpad ${compact ? 'gap-1.5' : ''}`}>
       <div
@@ -46,7 +53,7 @@ export function Numpad({
             key={d}
             type="button"
             className="numpad-key"
-            onClick={() => onDigit(d)}
+            onClick={() => pressDigit(d)}
           >
             {d}
           </button>
@@ -54,7 +61,10 @@ export function Numpad({
         <button
           type="button"
           className="numpad-key numpad-key--operator flex items-center justify-center"
-          onClick={onBackspace}
+          onClick={() => {
+            onKeyTap?.()
+            onBackspace()
+          }}
           aria-label={t(locale, 'backspace')}
         >
           <Delete className="h-5 w-5" aria-hidden="true" />
@@ -65,7 +75,7 @@ export function Numpad({
             key={d}
             type="button"
             className="numpad-key"
-            onClick={() => onDigit(d)}
+            onClick={() => pressDigit(d)}
           >
             {d}
           </button>
@@ -73,7 +83,10 @@ export function Numpad({
         <button
           type="button"
           className="numpad-key numpad-key--operator"
-          onClick={onClear}
+          onClick={() => {
+            onKeyTap?.()
+            onClear()
+          }}
           aria-label={t(locale, 'clearAnswer')}
         >
           C
@@ -84,7 +97,7 @@ export function Numpad({
             key={d}
             type="button"
             className="numpad-key"
-            onClick={() => onDigit(d)}
+            onClick={() => pressDigit(d)}
           >
             {d}
           </button>
@@ -93,7 +106,10 @@ export function Numpad({
           type="button"
           disabled={!allowNegative}
           className="numpad-key numpad-key--operator"
-          onClick={onToggleNegative}
+          onClick={() => {
+            onKeyTap?.()
+            onToggleNegative()
+          }}
           aria-label="-"
         >
           +/−
@@ -102,7 +118,7 @@ export function Numpad({
         <button
           type="button"
           className="numpad-key col-span-2"
-          onClick={() => onDigit('0')}
+          onClick={() => pressDigit('0')}
         >
           0
         </button>
