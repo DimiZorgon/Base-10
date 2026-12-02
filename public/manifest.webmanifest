@@ -1,0 +1,27 @@
+{
+  "name": "Base-10 — Défense de la Classe & Calcul Mental",
+  "short_name": "Base-10",
+  "description": "Jeu éducatif de calcul mental façon TuxMath en style salle de classe BD : 52 leçons, Arcade, Campagne, Factoroids et Multijoueur local.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#faf7f0",
+  "theme_color": "#faf7f0",
+  "lang": "fr",
+  "categories": ["education", "games"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

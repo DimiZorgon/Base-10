@@ -1,5 +1,5 @@
 import { Award, Play, Rocket, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AcademyScreen } from './components/AcademyScreen'
 import { ArcadeScreen } from './components/ArcadeScreen'
 import { CampaignScreen } from './components/CampaignScreen'
@@ -16,19 +16,62 @@ import { CAMPAIGN_CHAPTERS } from './data/campaign'
 import { t } from './data/i18n'
 import { LESSONS } from './data/lessons'
 import type { CometGameStats, CometSessionConfig, ScreenRoute } from './data/types'
+import { getRouteSeoMeta, parsePathToRoute, routeToPath } from './router'
 import { useGameStore } from './store/useGameStore'
 
 export default function App() {
   const locale = useGameStore((s) => s.locale)
-  const [route, setRoute] = useState<ScreenRoute>({ name: 'menu' })
+  const [route, setRouteState] = useState<ScreenRoute>(() =>
+    typeof window !== 'undefined' ? parsePathToRoute(window.location.pathname) : { name: 'menu' },
+  )
   const [sessionInstanceKey, setSessionInstanceKey] = useState(0)
   const [profilesOpen, setProfilesOpen] = useState(false)
   const [hallOpen, setHallOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
 
+  const navigate = useCallback((nextRoute: ScreenRoute, replace = false) => {
+    setRouteState(nextRoute)
+    if (typeof window !== 'undefined') {
+      const targetPath = routeToPath(nextRoute)
+      if (window.location.pathname !== targetPath) {
+        if (replace) {
+          window.history.replaceState(null, '', targetPath)
+        } else {
+          window.history.pushState(null, '', targetPath)
+        }
+      }
+    }
+  }, [])
+
+  // Sync browser Back/Forward navigation
+  useEffect(() => {
+    const onPopState = () => {
+      setSessionInstanceKey((k) => k + 1)
+      setRouteState(parsePathToRoute(window.location.pathname))
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  // Sync <html lang>, <title>, <meta description>, <link canonical>, and og:url per route
+  useEffect(() => {
+    const seo = getRouteSeoMeta(route, locale)
+    document.documentElement.lang = locale
+    document.title = seo.title
+
+    const descTag = document.querySelector('meta[name="description"]')
+    if (descTag) descTag.setAttribute('content', seo.description)
+
+    const canonicalTag = document.querySelector('link[rel="canonical"]')
+    if (canonicalTag) canonicalTag.setAttribute('href', seo.canonicalUrl)
+
+    const ogUrlTag = document.querySelector('meta[property="og:url"]')
+    if (ogUrlTag) ogUrlTag.setAttribute('content', seo.canonicalUrl)
+  }, [locale, route])
+
   const launchCometSession = (session: CometSessionConfig) => {
     setSessionInstanceKey((k) => k + 1)
-    setRoute({ name: 'cometGame', session })
+    navigate({ name: 'cometGame', session })
   }
 
   const handleMultiplayerTurnComplete = (
@@ -42,29 +85,35 @@ export default function App() {
     }
 
     if (session.currentPlayerIndex + 1 < session.activePlayers.length) {
-      setRoute({
-        name: 'multiplayerHandoff',
-        session: {
-          ...session,
-          scores: updatedScores,
-          currentPlayerIndex: session.currentPlayerIndex + 1,
+      navigate(
+        {
+          name: 'multiplayerHandoff',
+          session: {
+            ...session,
+            scores: updatedScores,
+            currentPlayerIndex: session.currentPlayerIndex + 1,
+          },
         },
-      })
+        true,
+      )
       return
     }
 
     // Round finished
     if (session.multiplayer.mode === 'scoreSweep') {
       if (session.currentRound < session.multiplayer.rounds) {
-        setRoute({
-          name: 'multiplayerHandoff',
-          session: {
-            ...session,
-            scores: updatedScores,
-            currentRound: session.currentRound + 1,
-            currentPlayerIndex: 0,
+        navigate(
+          {
+            name: 'multiplayerHandoff',
+            session: {
+              ...session,
+              scores: updatedScores,
+              currentRound: session.currentRound + 1,
+              currentPlayerIndex: 0,
+            },
           },
-        })
+          true,
+        )
         return
       }
       const results = session.multiplayer.players
@@ -74,7 +123,7 @@ export default function App() {
           eliminated: false,
         }))
         .sort((a, b) => b.score - a.score)
-      setRoute({ name: 'multiplayerPodium', results, mode: 'scoreSweep' })
+      navigate({ name: 'multiplayerPodium', results, mode: 'scoreSweep' }, true)
       return
     }
 
@@ -99,21 +148,24 @@ export default function App() {
           eliminated: nextEliminated.includes(playerName),
         }))
         .sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score)
-      setRoute({ name: 'multiplayerPodium', results, mode: 'elimination' })
+      navigate({ name: 'multiplayerPodium', results, mode: 'elimination' }, true)
       return
     }
 
-    setRoute({
-      name: 'multiplayerHandoff',
-      session: {
-        ...session,
-        scores: updatedScores,
-        activePlayers: nextActive,
-        eliminated: nextEliminated,
-        currentRound: session.currentRound + 1,
-        currentPlayerIndex: 0,
+    navigate(
+      {
+        name: 'multiplayerHandoff',
+        session: {
+          ...session,
+          scores: updatedScores,
+          activePlayers: nextActive,
+          eliminated: nextEliminated,
+          currentRound: session.currentRound + 1,
+          currentPlayerIndex: 0,
+        },
       },
-    })
+      true,
+    )
   }
 
   const renderScreen = () => {
@@ -121,7 +173,7 @@ export default function App() {
       case 'menu':
         return (
           <MainMenu
-            onNavigate={setRoute}
+            onNavigate={navigate}
             onOpenProfiles={() => setProfilesOpen(true)}
             onOpenHallOfFame={() => setHallOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -131,7 +183,7 @@ export default function App() {
       case 'academy':
         return (
           <AcademyScreen
-            onBack={() => setRoute({ name: 'menu' })}
+            onBack={() => navigate({ name: 'menu' })}
             onStartLesson={(lesson) => launchCometSession({ kind: 'academy', lesson })}
           />
         )
@@ -139,7 +191,7 @@ export default function App() {
       case 'arcade':
         return (
           <ArcadeScreen
-            onBack={() => setRoute({ name: 'menu' })}
+            onBack={() => navigate({ name: 'menu' })}
             onStartArcade={(preset) => launchCometSession({ kind: 'arcade', preset })}
             onOpenHallOfFame={() => setHallOpen(true)}
           />
@@ -148,7 +200,7 @@ export default function App() {
       case 'campaign':
         return (
           <CampaignScreen
-            onBack={() => setRoute({ name: 'menu' })}
+            onBack={() => navigate({ name: 'menu' })}
             onStartStage={(chapterIndex, stageIndex, chapter, stage) =>
               launchCometSession({
                 kind: 'campaign',
@@ -164,7 +216,7 @@ export default function App() {
       case 'custom':
         return (
           <CustomGameScreen
-            onBack={() => setRoute({ name: 'menu' })}
+            onBack={() => navigate({ name: 'menu' })}
             onStartCustom={(custom) => launchCometSession({ kind: 'custom', custom })}
           />
         )
@@ -173,14 +225,15 @@ export default function App() {
         return (
           <FactoroidsScreen
             initialMode={route.mode}
-            onBack={() => setRoute({ name: 'menu' })}
+            onSelectMode={(mode) => navigate({ name: 'factoroids', mode })}
+            onBack={() => navigate({ name: 'menu' })}
           />
         )
 
       case 'multiplayerSetup':
         return (
           <MultiplayerSetupScreen
-            onBack={() => setRoute({ name: 'menu' })}
+            onBack={() => navigate({ name: 'menu' })}
             onStartMultiplayer={(multiplayer) => {
               const scores: Record<string, number> = {}
               for (const p of multiplayer.players) scores[p] = 0
@@ -194,7 +247,7 @@ export default function App() {
                 scores,
                 eliminated: [],
               }
-              setRoute({ name: 'multiplayerHandoff', session })
+              navigate({ name: 'multiplayerHandoff', session }, true)
             }}
           />
         )
@@ -231,7 +284,7 @@ export default function App() {
               <div className="flex justify-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setRoute({ name: 'menu' })}
+                  onClick={() => navigate({ name: 'menu' })}
                   className="neo-btn px-4 text-sm"
                 >
                   {t(locale, 'quit')}
@@ -295,7 +348,7 @@ export default function App() {
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setRoute({ name: 'multiplayerSetup' })}
+                  onClick={() => navigate({ name: 'multiplayerSetup' })}
                   className="neo-btn bg-[#fef08a] px-4 text-sm"
                 >
                   <Rocket className="h-4 w-4" aria-hidden="true" />
@@ -303,7 +356,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRoute({ name: 'menu' })}
+                  onClick={() => navigate({ name: 'menu' })}
                   className="neo-btn bg-[#4ade80] px-4 text-sm"
                 >
                   {t(locale, 'menu')}
@@ -365,7 +418,7 @@ export default function App() {
           <CometGameScreen
             key={`${session.kind}-${sessionInstanceKey}`}
             session={session}
-            onExit={() => setRoute(exitTarget)}
+            onExit={() => navigate(exitTarget)}
             onReplay={() => launchCometSession(session)}
             hasNext={hasNext}
             onNext={onNext}

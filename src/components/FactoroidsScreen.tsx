@@ -27,10 +27,11 @@ import { Numpad } from './Numpad'
 
 export interface FactoroidsScreenProps {
   initialMode?: FactoroidsMode
+  onSelectMode?: (mode: FactoroidsMode | undefined) => void
   onBack: () => void
 }
 
-export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps) {
+export function FactoroidsScreen({ initialMode, onSelectMode, onBack }: FactoroidsScreenProps) {
   const locale = useGameStore((s) => s.locale)
   const muted = useGameStore((s) => s.muted)
   const setMuted = useGameStore((s) => s.setMuted)
@@ -41,7 +42,18 @@ export function FactoroidsScreen({ initialMode, onBack }: FactoroidsScreenProps)
 
   const profile = getActiveProfile({ profiles, activeProfileId })
 
-  const [mode, setMode] = useState<FactoroidsMode | null>(initialMode ?? null)
+  const [mode, setModeState] = useState<FactoroidsMode | null>(initialMode ?? null)
+  const setMode = useCallback(
+    (next: FactoroidsMode | null) => {
+      setModeState(next)
+      onSelectMode?.(next ?? undefined)
+    },
+    [onSelectMode],
+  )
+
+  useEffect(() => {
+    setModeState(initialMode ?? null)
+  }, [initialMode])
   const [runKey, setRunKey] = useState(0)
   const [inputValue, setInputValue] = useState('')
   const [inputShake, setInputShake] = useState(false)

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://base-10.noullez.com/sitemap.xml

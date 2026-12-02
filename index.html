@@ -3,26 +3,114 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Base-10 — Jeu éducatif de calcul mental façon TuxMath | Salle de classe BD</title>
     <meta
       name="description"
-      content="Base-10 — Défends tes pupitres d'étudiant contre les avions en papier et boulettes mathématiques en style salle de classe BD."
+      content="Base-10 est un jeu éducatif gratuit de calcul mental inspiré de TuxMath en style salle de classe BD : 52 leçons progressives, Arcade, Campagne, Factoroids (facteurs et fractions) et Multijoueur local."
     />
+    <meta name="author" content="Noullez / Base-10" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#faf7f0" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23facc15' stroke='%2318181b' stroke-width='5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='monospace' font-weight='800' font-size='28' fill='%2318181b'%3E10%3C/text%3E%3C/svg%3E"
+    <meta name="application-name" content="Base-10" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Base-10" />
+
+    <!-- Canonical & Manifest / Icons -->
+    <link rel="canonical" href="https://base-10.noullez.com/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Base-10" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="https://base-10.noullez.com/" />
+    <meta
+      property="og:title"
+      content="Base-10 — Jeu éducatif de calcul mental façon TuxMath"
     />
+    <meta
+      property="og:description"
+      content="Défends tes 4 pupitres contre les avions en papier mathématiques ! 52 leçons, Arcade, Campagne, Factoroids et Multijoueur local 2–4 joueurs, gratuit et sans publicité."
+    />
+    <meta property="og:image" content="https://base-10.noullez.com/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Base-10 — Jeu de calcul mental style salle de classe bande dessinée"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Base-10 — Jeu éducatif de calcul mental façon TuxMath"
+    />
+    <meta
+      name="twitter:description"
+      content="52 leçons progressives, Arcade, Campagne, Factoroids et Multijoueur local dans un univers salle de classe BD."
+    />
+    <meta name="twitter:image" content="https://base-10.noullez.com/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Base-10 — Jeu de calcul mental style salle de classe bande dessinée"
+    />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <title>Base-10 — Défense de la Classe & Calcul Mental</title>
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["WebApplication", "VideoGame"],
+        "name": "Base-10",
+        "alternateName": "Base-10 — Défense de la Classe & Calcul Mental",
+        "url": "https://base-10.noullez.com/",
+        "image": "https://base-10.noullez.com/og-image.png",
+        "description": "Jeu éducatif web de calcul mental inspiré de TuxMath en style salle de classe BD : 52 leçons progressives, mode Arcade, Campagne, Partie personnalisée, Factoroids (facteurs et fractions) et Multijoueur local.",
+        "applicationCategory": "EducationalApplication",
+        "genre": ["Educational", "Arcade", "Math"],
+        "operatingSystem": "Web",
+        "browserRequirements": "Requires JavaScript and HTML5 Canvas",
+        "inLanguage": ["fr", "en"],
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "author": {
+          "@type": "Organization",
+          "name": "Noullez / Base-10",
+          "url": "https://base-10.noullez.com/"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:44rem;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;background:#fffdf8;border:2px solid #18181b;border-radius:12px;">
+        <h1>Base-10 — Jeu éducatif de calcul mental</h1>
+        <p>
+          Base-10 nécessite JavaScript pour exécuter le moteur de jeu interactif (Académie 52 leçons,
+          Arcade, Campagne, Partie personnalisée, Factoroids et Multijoueur local).
+        </p>
+        <p>Activez JavaScript dans votre navigateur puis rechargez la page.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
